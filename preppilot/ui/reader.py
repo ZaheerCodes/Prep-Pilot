@@ -3,9 +3,9 @@ import pandas as pd
 import streamlit as st
 from pydantic import ValidationError
 
-from preppilot.agents.reader import Transcript, read_documents
+from preppilot.agents.reader import Transcript
 from preppilot.models import RankingRequest
-from preppilot.services.documents import extract_sources
+from preppilot.workflow.coordinator import Coordinator
 from preppilot.services.gemini import Gemini
 from preppilot.setup import Setup
 
@@ -62,35 +62,39 @@ def review(transcript: Transcript, setup: Setup) -> RankingRequest | None:
     return None
 
 
-def document_reader(setup: Setup | None) -> RankingRequest | None:
+def document_reader(setup: Setup | None) -> Coordinator | None:
     state = st.session_state
     if setup is not None:
+        flow = Coordinator(setup)
+        state.flow = flow
         try:
             with st.spinner("Reading files locally..."):
-                sources = extract_sources(setup)
+                flow.prepare()
         except ValueError as error:
             st.error(str(error))
             return None
-        state.setup = setup
-        state.sources = sources
-        state.pop("transcript", None)
-    if "sources" not in state:
+    flow = state.get("flow")
+    if not flow or not flow.sources:
         return None
     st.subheader("Document preview")
     st.caption("These are the last files you read. After changing uploads or hours, click Read my files again.")
-    for source in state.sources:
+    for source in flow.sources:
         with st.expander(f"{source.course or 'Datesheet'} / {source.name}"):
             st.text(source.text)
-    if "transcript" not in state:
+    if flow.transcript is None:
         st.caption("Send the text shown above, file names and course tags to Gemini for extraction.")
         if st.button("Extract exam data with Gemini", type="primary"):
             with st.spinner("Finding dates, topics and marks..."):
                 try:
-                    state.transcript = read_documents(state.sources, Gemini(Transcript))
+                    flow.extract(Gemini(Transcript))
                 except RuntimeError as error:
                     st.error(str(error))
                 except Exception:
                     st.error("Extraction failed. Check your Gemini configuration and try again.")
-    if "transcript" in state:
-        return review(state.transcript, state.setup)
-    return None
+    if flow.transcript:
+        verified = review(flow.transcript, flow.setup)
+        if verified:
+            flow.confirm(verified)
+    with st.expander("Workflow log"):
+        st.dataframe([step.model_dump() for step in flow.steps], hide_index=True)
+    return flow

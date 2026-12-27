@@ -4,6 +4,7 @@ from pathlib import Path
 import streamlit as st
 
 from preppilot.models import RankingRequest
+from preppilot.agents.priority import rank_topics
 from preppilot.ui.reader import document_reader
 from preppilot.ui import screens
 from preppilot.ui.setup import setup_form
@@ -15,9 +16,9 @@ st.html('<div class="mast"><strong>PrepPilot</strong><span>Exam revision</span><
 
 setup_tab, demo_tab = st.tabs(["Setup", "Try sample data"])
 with setup_tab:
-    verified = document_reader(setup_form())
-    if verified is not None:
-        screens.priorities(verified)
+    flow = document_reader(setup_form())
+    if flow and flow.ranking:
+        screens.priorities(flow.ranking)
 
 with demo_tab:
     if "request" not in st.session_state:
@@ -34,4 +35,4 @@ with demo_tab:
     if page == "Check data":
         screens.check_data(request)
     else:
-        screens.priorities(request)
+        screens.priorities(rank_topics(request))

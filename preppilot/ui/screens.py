@@ -3,8 +3,7 @@ from html import escape
 
 import streamlit as st
 
-from preppilot.agents.priority import rank_topics
-from preppilot.models import RankingRequest
+from preppilot.models import RankedTopic, RankingRequest
 
 
 def check_data(request: RankingRequest) -> None:
@@ -32,8 +31,7 @@ def check_data(request: RankingRequest) -> None:
             st.rerun()
 
 
-def priorities(request: RankingRequest) -> None:
-    ranked = rank_topics(request)
+def priorities(ranked: list[RankedTopic]) -> None:
     st.title("Topic priorities")
     st.write("Use Check data to adjust your ratings and see how the order changes.")
     top = ranked[0]

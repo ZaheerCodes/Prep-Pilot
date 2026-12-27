@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from preppilot.agents.reader import read_documents
 from preppilot.research import load_case
+from preppilot.workflow.coordinator import Coordinator
 from preppilot.services.documents import extract_sources
 
 
@@ -49,13 +50,13 @@ class ReaderTests(unittest.TestCase):
     def test_review_screen_and_missing_rating(self):
         root = Path(__file__).resolve().parents[1]
         app = AppTest.from_file(str(root / "app.py"), default_timeout=15)
-        app.session_state.setup = load_case(root / "docs/research/TC001")
-        app.session_state.sources = self.sources
+        app.session_state.flow = Coordinator(load_case(root / "docs/research/TC001"))
+        app.session_state.flow.prepare()
         app.run()
-        with patch("preppilot.ui.reader.Gemini", return_value=Mock(return_value=self.reply)):
+        with patch("preppilot.ui.reader.Gemini", return_value=lambda _: self.reply):
             next(b for b in app.button if "with Gemini" in b.label).click().run()
         self.assertFalse(app.exception)
-        self.assertEqual(len(app.dataframe), 2)
+        self.assertEqual(len(app.dataframe), 3)
         app.button(key="verify").click().run()
         self.assertFalse(app.exception)
         self.assertTrue(app.error)
