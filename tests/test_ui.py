@@ -13,7 +13,7 @@ class PlannerTests(unittest.TestCase):
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=10).run()
         self.assertFalse(app.exception)
         self.assertEqual(app.title.values[-1], "Topic priorities")
-        self.assertIn("Transactions", app.expander[0].markdown[1].value)
+        self.assertIn("Transactions", app.expander[-1].markdown[1].value)
 
         app.radio[0].set_value("Check data").run()
         app.select_slider[0].set_value(5)
@@ -21,7 +21,7 @@ class PlannerTests(unittest.TestCase):
         next(b for b in app.button if b.label == "Confirm and rank").click().run()
         self.assertFalse(app.exception)
         self.assertEqual(app.title.values[-1], "Topic priorities")
-        self.assertIn("Deadlocks", app.expander[0].markdown[1].value)
+        self.assertIn("Deadlocks", app.expander[-1].markdown[1].value)
 
         app.radio[0].set_value("Check data").run()
         self.assertEqual(app.select_slider[0].value, 5)

@@ -4,6 +4,7 @@ from pathlib import Path
 import streamlit as st
 
 from preppilot.models import RankingRequest
+from preppilot.services.documents import extract_sources
 from preppilot.ui import screens
 from preppilot.ui.setup import setup_form
 
@@ -16,8 +17,18 @@ setup_tab, demo_tab = st.tabs(["Setup", "Try sample data"])
 with setup_tab:
     setup = setup_form()
     if setup:
-        st.session_state.setup = setup
-        st.success(f"Validated files and study hours for {len(setup.courses)} course(s).")
+        try:
+            with st.spinner("Reading files locally..."):
+                sources = extract_sources(setup)
+        except ValueError as error:
+            st.error(str(error))
+        else:
+            st.session_state.setup = setup
+            st.session_state.sources = sources
+            st.success(f"Read {len(sources)} files. Review the extracted text below.")
+            for source in sources:
+                with st.expander(f"{source.course or 'Datesheet'} / {source.name}"):
+                    st.text(source.text)
 
 with demo_tab:
     if "request" not in st.session_state:
