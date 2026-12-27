@@ -1,0 +1,267 @@
+{
+  "case_id": "TC001",
+  "variant": "One extra hour on January 9",
+  "input_source": "Verified topics from docs/research/TC001/verified.json and availability from case.json, with indicated variant.",
+  "workspace": {
+    "verified": {
+      "as_of": "2027-01-07",
+      "courses": [
+        {
+          "name": "Operating Systems",
+          "exam_date": "2027-01-12",
+          "exam_time": "09:00:00",
+          "topics": [
+            {
+              "name": "Deadlocks",
+              "marks": 30.0,
+              "rating": 4,
+              "quiz_score": null,
+              "hours_override": null
+            },
+            {
+              "name": "Paging",
+              "marks": 20.0,
+              "rating": 3,
+              "quiz_score": 55.0,
+              "hours_override": null
+            },
+            {
+              "name": "Scheduling",
+              "marks": 50.0,
+              "rating": 2,
+              "quiz_score": null,
+              "hours_override": null
+            }
+          ]
+        },
+        {
+          "name": "Database Systems",
+          "exam_date": "2027-01-15",
+          "exam_time": null,
+          "topics": [
+            {
+              "name": "Normalization",
+              "marks": 0.0,
+              "rating": 3,
+              "quiz_score": null,
+              "hours_override": 2.5
+            },
+            {
+              "name": "Transactions",
+              "marks": 0.0,
+              "rating": 4,
+              "quiz_score": null,
+              "hours_override": null
+            }
+          ]
+        }
+      ]
+    },
+    "ranking": [
+      {
+        "course": "Database Systems",
+        "topic": "Transactions",
+        "weightage": 0.5,
+        "weakness": 4.0,
+        "days_left": 8,
+        "priority": 0.25,
+        "hours": 4.0,
+        "reason": "50.00% weight, rating 4, divided by 8 day(s)"
+      },
+      {
+        "course": "Operating Systems",
+        "topic": "Deadlocks",
+        "weightage": 0.3,
+        "weakness": 4.0,
+        "days_left": 5,
+        "priority": 0.24,
+        "hours": 4.0,
+        "reason": "30.00% weight, rating 4, divided by 5 day(s)"
+      },
+      {
+        "course": "Operating Systems",
+        "topic": "Scheduling",
+        "weightage": 0.5,
+        "weakness": 2.0,
+        "days_left": 5,
+        "priority": 0.2,
+        "hours": 2.0,
+        "reason": "50.00% weight, rating 2, divided by 5 day(s)"
+      },
+      {
+        "course": "Database Systems",
+        "topic": "Normalization",
+        "weightage": 0.5,
+        "weakness": 3.0,
+        "days_left": 8,
+        "priority": 0.1875,
+        "hours": 2.5,
+        "reason": "50.00% weight, rating 3, divided by 8 day(s)"
+      },
+      {
+        "course": "Operating Systems",
+        "topic": "Paging",
+        "weightage": 0.2,
+        "weakness": 3.6,
+        "days_left": 5,
+        "priority": 0.14400000000000002,
+        "hours": 3.0,
+        "reason": "20.00% weight, rating 3, quiz below 60% (x1.2), divided by 5 day(s)"
+      }
+    ],
+    "usual_hours": 4.0,
+    "overrides": {
+      "2027-01-08": 0.0,
+      "2027-01-10": 5.5,
+      "2027-01-09": 5.0
+    },
+    "papers": [
+      "Operating Systems"
+    ]
+  },
+  "proposal": {
+    "rounds": [
+      {
+        "draft": {
+          "sessions": [
+            {
+              "day": "2027-01-07",
+              "task": "T2",
+              "kind": "study",
+              "hours": 4.0
+            },
+            {
+              "day": "2027-01-09",
+              "task": "T3",
+              "kind": "study",
+              "hours": 2.0
+            },
+            {
+              "day": "2027-01-09",
+              "task": "T5",
+              "kind": "study",
+              "hours": 3.0
+            },
+            {
+              "day": "2027-01-10",
+              "task": "T2",
+              "kind": "revision",
+              "hours": 0.25
+            },
+            {
+              "day": "2027-01-10",
+              "task": "T3",
+              "kind": "revision",
+              "hours": 0.25
+            },
+            {
+              "day": "2027-01-10",
+              "task": "T5",
+              "kind": "revision",
+              "hours": 0.25
+            },
+            {
+              "day": "2027-01-10",
+              "task": "T1",
+              "kind": "study",
+              "hours": 2.0
+            },
+            {
+              "day": "2027-01-10",
+              "task": "P1",
+              "kind": "practice",
+              "hours": 1.0
+            },
+            {
+              "day": "2027-01-11",
+              "task": "T1",
+              "kind": "study",
+              "hours": 2.0
+            },
+            {
+              "day": "2027-01-11",
+              "task": "T2",
+              "kind": "revision",
+              "hours": 0.25
+            },
+            {
+              "day": "2027-01-11",
+              "task": "T3",
+              "kind": "revision",
+              "hours": 0.25
+            },
+            {
+              "day": "2027-01-11",
+              "task": "T5",
+              "kind": "revision",
+              "hours": 0.25
+            },
+            {
+              "day": "2027-01-12",
+              "task": "T4",
+              "kind": "study",
+              "hours": 2.5
+            },
+            {
+              "day": "2027-01-12",
+              "task": "P2",
+              "kind": "practice",
+              "hours": 1.0
+            },
+            {
+              "day": "2027-01-13",
+              "task": "T1",
+              "kind": "revision",
+              "hours": 0.25
+            },
+            {
+              "day": "2027-01-13",
+              "task": "T4",
+              "kind": "revision",
+              "hours": 0.25
+            },
+            {
+              "day": "2027-01-14",
+              "task": "T1",
+              "kind": "revision",
+              "hours": 0.25
+            },
+            {
+              "day": "2027-01-14",
+              "task": "T4",
+              "kind": "revision",
+              "hours": 0.25
+            }
+          ]
+        },
+        "report": {
+          "issues": [],
+          "omitted": [],
+          "required": 20.0,
+          "scheduled": 20.0,
+          "capacity": 30.5,
+          "covered": 5
+        },
+        "steps": [
+          {
+            "agent": "Scheduler",
+            "attempt": 1,
+            "elapsed_ms": 4241,
+            "model": "gemini-3.1-flash-lite",
+            "tokens": 1717,
+            "error": null
+          },
+          {
+            "agent": "Reviewer",
+            "attempt": 1,
+            "elapsed_ms": 1,
+            "model": null,
+            "tokens": null,
+            "error": null
+          }
+        ]
+      }
+    ],
+    "comment": ""
+  }
+}

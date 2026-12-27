@@ -36,3 +36,12 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(app.select_slider[0].value, 5)
         self.assertEqual(app.number_input(key="quiz_0_0").value, 50.0)
         self.assertEqual(sample.read_bytes(), original)
+
+    def test_recorded_runs(self):
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=15).run()
+        app.radio[0].set_value("Recorded plans").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("Paging" in x.value for x in app.warning))
+        app.radio[1].set_value("One extra hour on January 9").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("deadlines checked" in x.value for x in app.success))

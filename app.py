@@ -1,13 +1,14 @@
 """PrepPilot browser entry point. Run with streamlit run app.py."""
 import os
 from pathlib import Path
-from preppilot.storage import Store, Workspace
 
 import streamlit as st
 
 from preppilot.models import RankingRequest
 from preppilot.agents.priority import rank_topics
 from preppilot.ui.reader import document_reader
+from preppilot.storage import Store, Workspace
+from preppilot.ui.planning import planner, recorded_plans
 from preppilot.ui import screens
 from preppilot.ui.setup import setup_form
 
@@ -22,7 +23,7 @@ with setup_tab:
     flow = document_reader(setup_form())
     if flow and flow.ranking:
         key = store.save(Workspace.from_flow(flow))
-        st.success(f"Saved locally as #{key}. Resume from Saved work.")
+        st.success(f"Saved locally as #{key}. Open Saved work to generate your plan.")
         screens.priorities(flow.ranking)
         screens.edit_hours(flow)
         st.download_button("Download verified inputs", flow.verified.model_dump_json(indent=2),
@@ -36,7 +37,9 @@ with saved_tab:
         key = st.selectbox("Saved setup", list(choices), format_func=lambda k: f"#{k} / {choices[k]}")
         saved = store.load(key)
         st.caption(f"{saved.usual_hours:g} hours per day / {len(saved.overrides)} date changes")
-        screens.priorities(saved.ranking)
+        with st.expander("View saved priorities"):
+            screens.priorities(saved.ranking)
+        planner(store, key)
 
 with demo_tab:
     if "request" not in st.session_state:
@@ -47,10 +50,12 @@ with demo_tab:
     if "screen" not in st.session_state or st.session_state.pop("show_results", False):
         st.session_state.screen = "Topic priorities"
     page = st.radio(
-        "Planner", ["Check data", "Topic priorities"], index=None,
+        "Planner", ["Check data", "Topic priorities", "Recorded plans"], index=None,
         horizontal=True, label_visibility="collapsed", key="screen",
     )
     if page == "Check data":
         screens.check_data(request)
+    elif page == "Recorded plans":
+        recorded_plans()
     else:
         screens.priorities(rank_topics(request))
