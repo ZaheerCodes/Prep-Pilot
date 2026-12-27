@@ -45,3 +45,6 @@ class PlannerTests(unittest.TestCase):
         app.radio[1].set_value("One extra hour on January 9").run()
         self.assertFalse(app.exception)
         self.assertTrue(any("deadlines checked" in x.value for x in app.success))
+        app.radio[1].set_value("Missed study and re-planning").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("Deadlocks stayed completed" in s.value for s in app.success))

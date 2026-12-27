@@ -7,7 +7,6 @@ from preppilot.agents.progress import description
 from preppilot.agents.scheduler import topics, exams
 
 
-
 def changes(plans, approved, work, pending):
     marks = plans.progress(approved.id)
     previous = pending.proposal.change if pending else None
@@ -42,19 +41,20 @@ def changes(plans, approved, work, pending):
         return dict(hours=hours, overrides=overrides, dates=dates, quizzes=quizzes)
 
 
-def comparison(current, proposed, work):
+def comparison(old, proposal, work):
     st.subheader("Review proposed changes")
-    for trigger in proposed.proposal.change.triggers:
+    for trigger in proposal.change.triggers:
         st.info(trigger)
-    draft = proposed.proposal.final.draft
+    draft = proposal.final.draft
     if not draft:
         return
-    old = current.proposal.final.draft
     days = sorted({s.day for s in (*old.sessions, *draft.sessions)})
+
     def entries(plan, day):
-        return ", ".join(f"{description(work, s)} {s.hours:g}h"
+        return ", ".join(sorted(f"{description(work, s)} {s.hours:g}h"
                          for s in plan.sessions if s.day == day and
-                         (s.task in topics(work) or s.task in exams(work)))
+                         (s.task in topics(work) or s.task in exams(work))))
+
     for day in days:
         left, right = entries(old, day), entries(draft, day)
         if left != right:

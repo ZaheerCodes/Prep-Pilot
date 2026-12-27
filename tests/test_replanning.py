@@ -92,3 +92,19 @@ class ReplanTests(unittest.TestCase):
             app.button(key="plan_approve").click().run()
             self.assertFalse(app.exception)
             self.assertNotEqual(self.plans.current(self.key).id, self.base)
+
+    def test_recorded_replan(self):
+        import json
+        from preppilot.workflow.planning import Proposal
+        from preppilot.workflow.replanning import review_change
+
+        path = Path(__file__).resolve().parents[1] / "examples/TC001-replan.json"
+        recorded = json.loads(path.read_bytes())
+        proposal = Proposal.model_validate(recorded["proposal"])
+        self.assertEqual(proposal.change.completed, (self.done,))
+        self.assertEqual(proposal.change.missed, (self.missed,))
+        for attempt in proposal.rounds:
+            self.assertEqual(review_change(proposal.change, attempt.draft), attempt.report)
+        self.assertTrue(proposal.final.report.passed)
+        self.assertIn(self.done, proposal.final.draft.sessions)
+        self.assertNotIn(self.missed, proposal.final.draft.sessions)

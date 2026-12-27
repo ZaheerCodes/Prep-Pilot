@@ -96,7 +96,7 @@ def planner(store: Store, key: int):
         calendar_panel(plans, approved)
         updates = changes(plans, approved, work, latest if pending else None)
         if pending and latest.proposal.change:
-            comparison(approved, latest, work)
+            comparison(approved.proposal.final.draft, latest.proposal, work)
     st.header("Revision plan")
     st.caption("Gemini receives topics, study estimates, exam dates, availability and your comments. "
                "Each topic gets two 15-minute revisions. Each course gets one hour of practice.")
@@ -169,11 +169,22 @@ def planner(store: Store, key: int):
         st.rerun()
 
 def recorded_plans():
-    st.title("Can one extra hour change the plan?")
+    st.title("Recorded plans")
+    choice = st.radio("Recorded TC001 runs", ["Original", "One extra hour on January 9",
+                                              "Missed study and re-planning"], horizontal=True)
+    if choice == "Missed study and re-planning":
+        path = Path(__file__).resolve().parents[2] / "examples/TC001-replan.json"
+        record = json.loads(path.read_bytes())
+        proposal = Proposal.model_validate(record["proposal"])
+        work = proposal.change.work
+        st.caption("Recorded Gemini re-plan using a synthetic starting schedule. No API calls.")
+        st.success("Four hours of Deadlocks stayed completed. The replacement passed on round three.")
+        comparison(Draft.model_validate(record["original"]), proposal, work)
+        preview(work, proposal)
+        return
+    st.subheader("Can one extra hour change the plan?")
     st.write("Operating Systems needs nine hours of study before January 10. "
              "January 10 and 11 are the last two revision days before the exam.")
-    choice = st.radio("Recorded TC001 runs", ["Original", "One extra hour on January 9"],
-                      horizontal=True)
     filename = "TC001-original.json" if choice == "Original" else "TC001-extra-hour.json"
     record = json.loads((Path(__file__).resolve().parents[2] / "examples" / filename).read_bytes())
     work = Workspace.model_validate(dict(record["workspace"], steps=[]))
