@@ -1,0 +1,21 @@
+{
+  "format_version": 1,
+  "case_id": "TC001",
+  "scenario": "Two courses, one with no past paper, one unavailable day and a low quiz score.",
+  "as_of": "2027-01-07",
+  "usual_hours": 4,
+  "overrides": {"2027-01-08": 0, "2027-01-10": 5.5},
+  "datesheet": "files/datesheet.pdf",
+  "courses": [
+    {
+      "name": "Operating Systems",
+      "outline": "files/os-outline.pdf",
+      "past_papers": ["files/os-paper.pdf"]
+    },
+    {
+      "name": "Database Systems",
+      "outline": "files/db-outline.pdf",
+      "past_papers": []
+    }
+  ]
+}
