@@ -55,3 +55,15 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.flow.extract(missing_key)
         self.assertEqual(len(self.flow.steps), 2)
+
+    def test_estimate_changes_are_atomic(self):
+        self.flow.extract(lambda _: self.reply)
+        ranked = self.flow.confirm(self.request)
+        key = ("Operating Systems", "Deadlocks")
+        self.flow.update_hours({key: 1.5})
+        self.assertEqual(self.flow.ranking[1].hours, 1.5)
+        self.assertEqual(self.flow.ranking[1].priority, ranked[1].priority)
+        self.assertEqual(self.flow.ranking[3].hours, 2.5)
+        with self.assertRaises(ValueError):
+            self.flow.update_hours({key: 0})
+        self.assertEqual(self.flow.ranking[1].hours, 1.5)

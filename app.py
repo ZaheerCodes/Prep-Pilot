@@ -19,6 +19,9 @@ with setup_tab:
     flow = document_reader(setup_form())
     if flow and flow.ranking:
         screens.priorities(flow.ranking)
+        screens.edit_hours(flow)
+        st.download_button("Download verified inputs", flow.verified.model_dump_json(indent=2),
+                           file_name="verified.json", mime="application/json")
 
 with demo_tab:
     if "request" not in st.session_state:

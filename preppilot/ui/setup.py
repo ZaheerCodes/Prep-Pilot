@@ -67,16 +67,25 @@ def setup_form() -> Setup | None:
             overrides[day] = amount
             st.button("Remove date", key=f"drop_{i}", on_click=remove_row, args=("day_ids", i))
         st.button("Add date", icon=":material/add:", on_click=add_row, args=("day_ids",))
-    if not st.button("Read my files", type="primary"):
-        return None
+    submitted = st.button("Read my files", type="primary")
     if errors:
+        st.session_state.pop("flow", None)
+        if not submitted:
+            return None
         for error in errors:
             st.error(error)
         return None
     try:
-        return Setup(as_of=date.today(), usual_hours=usual, overrides=overrides,
+        current = Setup(as_of=date.today(), usual_hours=usual, overrides=overrides,
                      datesheet=upload(datesheet), courses=courses)
+        previous = st.session_state.get("flow")
+        if previous and current != previous.setup:
+            st.session_state.pop("flow", None)
+        return current if submitted else None
     except ValidationError as exc:
+        st.session_state.pop("flow", None)
+        if not submitted:
+            return None
         for error in exc.errors(include_input=False):
             field = " / ".join(map(str, error["loc"]))
             st.error(f"{field} - {error['msg']}")

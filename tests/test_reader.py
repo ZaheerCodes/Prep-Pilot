@@ -52,6 +52,9 @@ class ReaderTests(unittest.TestCase):
         app = AppTest.from_file(str(root / "app.py"), default_timeout=15)
         app.session_state.flow = Coordinator(load_case(root / "docs/research/TC001"))
         app.session_state.flow.prepare()
+        setup_patch = patch("preppilot.ui.setup.setup_form", return_value=None)
+        setup_patch.start()
+        self.addCleanup(setup_patch.stop)
         app.run()
         with patch("preppilot.ui.reader.Gemini", return_value=lambda _: self.reply):
             next(b for b in app.button if "with Gemini" in b.label).click().run()

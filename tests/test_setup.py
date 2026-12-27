@@ -1,4 +1,6 @@
+import json
 from datetime import date
+from unittest.mock import patch
 from pathlib import Path
 import unittest
 
@@ -60,3 +62,38 @@ class SetupTests(unittest.TestCase):
         self.assertIn("Paging", app.session_state.flow.sources[1].text)
         self.assertEqual(app.session_state.flow.setup.usual_hours, 3.5)
         self.assertEqual(app.session_state.flow.setup.courses[0].name, "Operating Systems")
+
+    @patch("preppilot.ui.setup.date")
+    def test_uploaded_case_to_edited_hours(self, clock):
+        clock.today.return_value = date(2027, 1, 7)
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
+        next(b for b in app.button if b.label == "Add course").click().run()
+        case = load_case(CASE)
+        app.number_input[0].set_value(case.usual_hours)
+        files = {"datesheet": case.datesheet}
+        for i, course in enumerate(case.courses):
+            app.text_input[i].set_value(course.name)
+            files[f"outline_{i}"] = course.outline
+            if course.past_papers:
+                files[f"papers_{i}"] = course.past_papers[0]
+        for key, file in files.items():
+            app.file_uploader(key=key).upload(file.name, file.content, "application/pdf")
+        next(b for b in app.button if b.label == "Read my files").click().run()
+        record = json.loads((ROOT / "examples/TC001-run.json").read_text())
+
+        def fill_ratings(frame, **kwargs):
+            frame["rating"] = 3
+            return frame
+
+        with patch("preppilot.ui.reader.Gemini", return_value=lambda _: record["raw_responses"][0]), \
+             patch("preppilot.ui.reader.st.data_editor", side_effect=fill_ratings):
+            next(b for b in app.button if "with Gemini" in b.label).click().run()
+            app.button(key="verify").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(len(app.session_state.flow.ranking), 5)
+            app.number_input(key="estimate_0").set_value(1.5)
+            next(b for b in app.button if b.label == "Save study hours").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.session_state.flow.ranking[0].hours, 1.5)
+            app.text_input[0].set_value("Different course").run()
+            self.assertNotIn("flow", app.session_state)

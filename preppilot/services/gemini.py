@@ -14,6 +14,7 @@ class Gemini:
         self.schema = schema
         self.model = os.getenv("GEMINI_MODEL") or "gemini-3.1-flash-lite"
         self.tokens = 0
+        self.responses: list[str] = []
 
     def __call__(self, prompt: str) -> str:
         key = os.getenv("GEMINI_API_KEY")
@@ -32,4 +33,5 @@ class Gemini:
             self.tokens += reply.usage_metadata.total_token_count or 0
         if not reply.text:
             raise ValueError("Gemini returned an empty response.")
+        self.responses.append(reply.text)
         return reply.text

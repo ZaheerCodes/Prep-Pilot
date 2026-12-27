@@ -1,9 +1,10 @@
-"""Preview the two working views with the bundled example."""
+"""Sample rating controls and shared priority results."""
 from html import escape
 
 import streamlit as st
 
 from preppilot.models import RankedTopic, RankingRequest
+from preppilot.workflow.coordinator import Coordinator
 
 
 def check_data(request: RankingRequest) -> None:
@@ -63,3 +64,21 @@ def priorities(ranked: list[RankedTopic]) -> None:
                  "A quiz below 60% currently increases weakness by 20%.")
         for item in ranked:
             st.write(f"**{item.topic}** &mdash; {item.reason}")
+
+def edit_hours(flow: Coordinator) -> None:
+    """Apply edits by course and topic, independently of sorted row positions."""
+    with st.expander("Edit study hours"):
+        st.caption("Changes affect the time estimate only. Topic order stays the same.")
+        with st.form("estimates"):
+            hours = {}
+            for i, item in enumerate(flow.ranking):
+                hours[item.course, item.topic] = st.number_input(
+                    f"{item.course} / {item.topic}", min_value=0.0, step=0.5,
+                    value=item.hours, key=f"estimate_{i}",
+                )
+            if st.form_submit_button("Save study hours"):
+                if any(value <= 0 for value in hours.values()):
+                    st.error("Each topic needs a positive number of hours.")
+                    return
+                flow.update_hours(hours)
+                st.rerun()

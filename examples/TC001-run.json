@@ -1,0 +1,181 @@
+{
+  "case_id": "TC001",
+  "verification": "Replayed from verified.json",
+  "raw_responses": [
+    "{\n  \"courses\": [\n    {\n      \"name\": \"Operating Systems\",\n      \"exam_date\": \"2027-01-12\",\n      \"exam_time\": \"09:00:00.000Z\",\n      \"topics\": [\n        {\n          \"name\": \"Deadlocks\",\n          \"marks\": 30\n        },\n        {\n          \"name\": \"Paging\",\n          \"marks\": 20\n        },\n        {\n          \"name\": \"Scheduling\",\n          \"marks\": 50\n        }\n      ]\n    },\n    {\n      \"name\": \"Database Systems\",\n      \"exam_date\": \"2027-01-15\",\n      \"exam_time\": null,\n      \"topics\": [\n        {\n          \"name\": \"Normalization\",\n          \"marks\": null\n        },\n        {\n          \"name\": \"Transactions\",\n          \"marks\": null\n        }\n      ]\n    }\n  ],\n  \"warnings\": [\n    \"Exam time for Database Systems is missing from the datesheet.\",\n    \"No past paper provided for Database Systems; marks for topics are null.\"\n  ]\n}"
+  ],
+  "reader": {
+    "courses": [
+      {
+        "name": "Operating Systems",
+        "exam_date": "2027-01-12",
+        "exam_time": "09:00:00",
+        "topics": [
+          {
+            "name": "Deadlocks",
+            "marks": 30.0
+          },
+          {
+            "name": "Paging",
+            "marks": 20.0
+          },
+          {
+            "name": "Scheduling",
+            "marks": 50.0
+          }
+        ]
+      },
+      {
+        "name": "Database Systems",
+        "exam_date": "2027-01-15",
+        "exam_time": null,
+        "topics": [
+          {
+            "name": "Normalization",
+            "marks": null
+          },
+          {
+            "name": "Transactions",
+            "marks": null
+          }
+        ]
+      }
+    ],
+    "warnings": [
+      "Exam time for Database Systems is missing from the datesheet.",
+      "No past paper provided for Database Systems; marks for topics are null."
+    ]
+  },
+  "verified": {
+    "as_of": "2027-01-07",
+    "courses": [
+      {
+        "name": "Operating Systems",
+        "exam_date": "2027-01-12",
+        "exam_time": "09:00:00",
+        "topics": [
+          {
+            "name": "Deadlocks",
+            "marks": 30.0,
+            "rating": 4,
+            "quiz_score": null,
+            "hours_override": null
+          },
+          {
+            "name": "Paging",
+            "marks": 20.0,
+            "rating": 3,
+            "quiz_score": 55.0,
+            "hours_override": null
+          },
+          {
+            "name": "Scheduling",
+            "marks": 50.0,
+            "rating": 2,
+            "quiz_score": null,
+            "hours_override": null
+          }
+        ]
+      },
+      {
+        "name": "Database Systems",
+        "exam_date": "2027-01-15",
+        "exam_time": null,
+        "topics": [
+          {
+            "name": "Normalization",
+            "marks": 0.0,
+            "rating": 3,
+            "quiz_score": null,
+            "hours_override": 2.5
+          },
+          {
+            "name": "Transactions",
+            "marks": 0.0,
+            "rating": 4,
+            "quiz_score": null,
+            "hours_override": null
+          }
+        ]
+      }
+    ]
+  },
+  "ranking": [
+    {
+      "course": "Database Systems",
+      "topic": "Transactions",
+      "weightage": 0.5,
+      "weakness": 4.0,
+      "days_left": 8,
+      "priority": 0.25,
+      "hours": 4.0,
+      "reason": "50.00% weight, rating 4, divided by 8 day(s)"
+    },
+    {
+      "course": "Operating Systems",
+      "topic": "Deadlocks",
+      "weightage": 0.3,
+      "weakness": 4.0,
+      "days_left": 5,
+      "priority": 0.24,
+      "hours": 4.0,
+      "reason": "30.00% weight, rating 4, divided by 5 day(s)"
+    },
+    {
+      "course": "Operating Systems",
+      "topic": "Scheduling",
+      "weightage": 0.5,
+      "weakness": 2.0,
+      "days_left": 5,
+      "priority": 0.2,
+      "hours": 2.0,
+      "reason": "50.00% weight, rating 2, divided by 5 day(s)"
+    },
+    {
+      "course": "Database Systems",
+      "topic": "Normalization",
+      "weightage": 0.5,
+      "weakness": 3.0,
+      "days_left": 8,
+      "priority": 0.1875,
+      "hours": 2.5,
+      "reason": "50.00% weight, rating 3, divided by 8 day(s)"
+    },
+    {
+      "course": "Operating Systems",
+      "topic": "Paging",
+      "weightage": 0.2,
+      "weakness": 3.6,
+      "days_left": 5,
+      "priority": 0.14400000000000002,
+      "hours": 3.0,
+      "reason": "20.00% weight, rating 3, quiz below 60% (x1.2), divided by 5 day(s)"
+    }
+  ],
+  "steps": [
+    {
+      "agent": "Document processing",
+      "attempt": 1,
+      "elapsed_ms": 36,
+      "model": null,
+      "tokens": null,
+      "error": null
+    },
+    {
+      "agent": "Document Reader",
+      "attempt": 1,
+      "elapsed_ms": 2796,
+      "model": "gemini-3.1-flash-lite",
+      "tokens": 897,
+      "error": null
+    },
+    {
+      "agent": "Priority Analyst",
+      "attempt": 1,
+      "elapsed_ms": 0,
+      "model": null,
+      "tokens": null,
+      "error": null
+    }
+  ]
+}

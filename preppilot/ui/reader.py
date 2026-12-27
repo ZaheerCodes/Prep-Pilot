@@ -48,6 +48,14 @@ def review(transcript: Transcript, setup: Setup) -> RankingRequest | None:
                     row["marks"] = 0
             courses.append(dict(name=course.name, exam_date=day, exam_time=start, topics=rows))
     if st.button("Confirm and rank", key="verify", type="primary"):
+        for course in courses:
+            if not course["exam_date"] or not course["topics"]:
+                st.error(f"Enter the exam date and at least one topic for {course['name']}.")
+                return None
+            for topic in course["topics"]:
+                if topic["rating"] is None:
+                    st.error(f"Rate your weakness for {topic['name']} in {course['name']}.")
+                    return None
         try:
             request = RankingRequest(as_of=setup.as_of, courses=courses)
         except ValidationError as exc:
@@ -77,7 +85,7 @@ def document_reader(setup: Setup | None) -> Coordinator | None:
     if not flow or not flow.sources:
         return None
     st.subheader("Document preview")
-    st.caption("These are the last files you read. After changing uploads or hours, click Read my files again.")
+    st.caption("Check the text before sending it to the Document Reader.")
     for source in flow.sources:
         with st.expander(f"{source.course or 'Datesheet'} / {source.name}"):
             st.text(source.text)
@@ -92,9 +100,13 @@ def document_reader(setup: Setup | None) -> Coordinator | None:
                 except Exception:
                     st.error("Extraction failed. Check your Gemini configuration and try again.")
     if flow.transcript:
+        if flow.ranking:
+            st.caption("The results below use your last confirmation. Confirm again after editing ratings.")
         verified = review(flow.transcript, flow.setup)
         if verified:
             flow.confirm(verified)
+            for i in range(len(flow.ranking)):
+                state.pop(f"estimate_{i}", None)
     with st.expander("Workflow log"):
         st.dataframe([step.model_dump() for step in flow.steps], hide_index=True)
     return flow

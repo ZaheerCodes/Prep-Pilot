@@ -80,3 +80,20 @@ class Coordinator:
         self.verified = request
         self.ranking = ranking
         return ranking
+
+    def update_hours(self, hours: dict[tuple[str, str], float]) -> None:
+        if self.verified is None:
+            raise ValueError("Confirm the topics before editing hours.")
+        changes = dict(hours)
+        current = {(row.course, row.topic): row.hours for row in self.ranking}
+        data = self.verified.model_dump()
+        for course in data["courses"]:
+            for topic in course["topics"]:
+                key = (course["name"], topic["name"])
+                if key in changes:
+                    value = changes.pop(key)
+                    if value != current[key]:
+                        topic["hours_override"] = value
+        if changes:
+            raise ValueError("Unknown course or topic.")
+        self.confirm(RankingRequest.model_validate(data))
