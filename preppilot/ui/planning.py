@@ -9,6 +9,7 @@ import streamlit as st
 from preppilot.agents.reviewer import bottlenecks
 from preppilot.agents.scheduler import Draft, topics, exams
 from preppilot.plans import Plans
+from preppilot.ui.today import today_view
 from preppilot.services.gemini import Gemini
 from preppilot.storage import Store, Workspace
 from preppilot.workflow.planning import Proposal, generate_plan
@@ -86,6 +87,8 @@ def planner(store: Store, key: int):
     history = plans.history(key)
     latest = history[0] if history else None
     approved = next((row for row in history if row.status == "approved"), None)
+    if approved:
+        today_view(plans, work, approved)
     st.header("Revision plan")
     st.caption("Gemini receives topics, study estimates, exam dates, availability and your comments. "
                "Each topic gets two 15-minute revisions. Each course gets one hour of practice.")

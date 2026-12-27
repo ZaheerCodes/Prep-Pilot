@@ -1,5 +1,9 @@
 """Persist proposals, review attempts and explicit student decisions."""
+from datetime import date
 from typing import Literal
+
+from preppilot.agents import progress as monitor
+from preppilot.agents.scheduler import Session
 
 from preppilot.agents.reviewer import review
 from preppilot.models import Record
@@ -26,6 +30,24 @@ class Plans:
             )""")
             db.execute("""CREATE UNIQUE INDEX IF NOT EXISTS one_approved ON plans(workspace)
                           WHERE status='approved'""")
+            db.execute("""CREATE TABLE IF NOT EXISTS progress (
+                version INTEGER REFERENCES plans(id), session TEXT, status TEXT NOT NULL,
+                PRIMARY KEY(version, session)
+            )""")
+
+    def progress(self, version: int):
+        with self.store.connection() as db:
+            return monitor.marks(db, version)
+
+    def mark(self, version: int, block: Session, status: monitor.Status, today: date):
+        with self.store.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT payload FROM plans WHERE id=? AND status='approved'",
+                             (version,)).fetchone()
+            if not row:
+                raise ValueError("Only the currently approved plan can be updated.")
+            monitor.record(db, version, Proposal.model_validate_json(row[0]).final.draft,
+                            block, status, today)
 
     def save(self, key: int, proposal: Proposal) -> int:
         with self.store.connection() as db:
