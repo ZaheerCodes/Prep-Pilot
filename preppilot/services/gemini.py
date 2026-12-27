@@ -9,9 +9,10 @@ from pydantic import BaseModel
 
 
 class Gemini:
-    def __init__(self, schema: type[BaseModel]):
+    def __init__(self, schema: type[BaseModel], *, temperature: float | None = None):
         load_dotenv(Path(__file__).resolve().parents[2] / ".env")
         self.schema = schema
+        self.temperature = temperature
         self.model = os.getenv("GEMINI_MODEL") or "gemini-3.1-flash-lite"
         self.tokens = 0
         self.responses: list[str] = []
@@ -25,6 +26,7 @@ class Gemini:
             reply = client.models.generate_content(
                 model=self.model, contents=prompt,
                 config=types.GenerateContentConfig(
+                    temperature=self.temperature,
                     response_mime_type="application/json",
                     response_json_schema=self.schema.model_json_schema(),
                 ),

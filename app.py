@@ -12,6 +12,7 @@ from preppilot.plans import Plans
 from preppilot.ui.planning import planner, recorded_plans
 from preppilot.ui import screens
 from preppilot.ui.setup import setup_form
+from preppilot.ui.evaluation import evaluation
 
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="PrepPilot", page_icon=":material/flight_takeoff:", layout="wide")
@@ -19,7 +20,7 @@ st.html(ROOT / "preppilot/ui/styles.css")
 st.html('<div class="mast"><strong>PrepPilot</strong><span>Exam revision</span></div>')
 
 store = Store(Path(os.getenv("PREPPILOT_DB", ROOT / "data/preppilot.sqlite")))
-setup_tab, saved_tab, demo_tab = st.tabs(["Setup", "Saved work", "Try sample data"])
+setup_tab, saved_tab, demo_tab, eval_tab = st.tabs(["Setup", "Saved work", "Try sample data", "Evaluation"])
 with setup_tab:
     flow = document_reader(setup_form())
     if flow and flow.ranking:
@@ -60,3 +61,6 @@ with demo_tab:
         recorded_plans()
     else:
         screens.priorities(rank_topics(request))
+
+with eval_tab:
+    evaluation(store)

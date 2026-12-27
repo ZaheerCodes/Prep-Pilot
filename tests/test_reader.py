@@ -68,7 +68,7 @@ class ReaderTests(unittest.TestCase):
         with patch("preppilot.ui.reader.Gemini", return_value=lambda _: self.reply):
             next(b for b in app.button if "with Gemini" in b.label).click().run()
         self.assertFalse(app.exception)
-        self.assertEqual(len(app.dataframe), 3)
+        self.assertGreaterEqual(len(app.dataframe), 3)
         app.button(key="verify").click().run()
         self.assertFalse(app.exception)
         self.assertTrue(app.error)

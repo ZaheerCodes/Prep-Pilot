@@ -1,0 +1,17 @@
+[
+  ["S01", "Standard", "One extra hour on January 9", {"overrides":{"2027-01-08":0,"2027-01-09":5,"2027-01-10":5.5}}],
+  ["S02", "Standard", "Four hours every day", {"overrides":{}}],
+  ["S03", "Standard", "No past papers", {"overrides":{},"no_papers":true}],
+  ["S04", "Standard", "Quiz exactly at 60 percent", {"overrides":{},"topic":{"quiz_score":60}}],
+  ["S05", "Standard", "Edited Paging estimate", {"overrides":{},"topic":{"hours_override":1.5}}],
+  ["TC001", "Boundary", "Original case with only eight early study hours", {}],
+  ["B02", "Boundary", "No available study hours", {"usual_hours":0,"overrides":{}}],
+  ["B03", "Boundary", "No time on the day before the first exam", {"overrides":{"2027-01-11":0}}],
+  ["B04", "Boundary", "Two hours per day", {"usual_hours":2,"overrides":{}}],
+  ["B05", "Boundary", "Unavailable on the first three days", {"overrides":{"2027-01-07":0,"2027-01-08":0,"2027-01-09":0}}],
+  ["I01", "Invalid", "Missing course outline", {"missing_outline":true}],
+  ["I02", "Invalid", "Rating above five", {"topic":{"rating":6}}],
+  ["I03", "Invalid", "Negative quiz score", {"topic":{"quiz_score":-1}}],
+  ["I04", "Invalid", "Impossible daily capacity", {"usual_hours":25}],
+  ["I05", "Invalid", "Duplicate course tag", {"duplicate_course":true}]
+]
