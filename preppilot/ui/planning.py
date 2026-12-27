@@ -3,6 +3,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 import json
+import re
 
 import streamlit as st
 
@@ -46,6 +47,12 @@ def schedule(work: Workspace, draft: Draft):
 
 
 def preview(work: Workspace, proposal: Proposal):
+    names = {key: f"{row.topic} ({row.course})" for key, row in topics(work).items()}
+    names.update({key: course.name for key, course in exams(work).items()})
+
+    def explain(issue):
+        return re.sub(r"\b[TP]\d+\b", lambda m: names.get(m[0], m[0]), issue)
+
     final = proposal.final
     if proposal.comment:
         st.caption("Requested changes")
@@ -67,7 +74,7 @@ def preview(work: Workspace, proposal: Proposal):
                 if report.omitted:
                     st.warning("Omitted, lowest priority first: " + ", ".join(report.omitted))
                 for issue in report.issues:
-                    st.text(issue)
+                    st.text(explain(issue))
             else:
                 st.error("No usable draft returned in the last round. Retry generation.")
         with st.expander("Review history"):
@@ -78,7 +85,7 @@ def preview(work: Workspace, proposal: Proposal):
                     st.text(f"{step.agent} / {step.elapsed_ms} ms{usage} / {step.error or 'Completed'}")
                 if attempt.report:
                     for issue in attempt.report.issues:
-                        st.text(issue)
+                        st.text(explain(issue))
     with left:
         if final.draft:
             schedule(work, final.draft)
@@ -93,7 +100,8 @@ def planner(store: Store, key: int):
     pending = latest and latest.status == "draft"
     if approved:
         today_view(plans, work, approved)
-        calendar_panel(plans, approved)
+        if not work.practice:
+            calendar_panel(plans, approved)
         updates = changes(plans, approved, work, latest if pending else None)
         if pending and latest.proposal.change:
             comparison(approved.proposal.final.draft, latest.proposal, work)
@@ -122,7 +130,8 @@ def planner(store: Store, key: int):
                 if row.comment:
                     st.text(row.comment)
                 if row.proposal.final.draft:
-                    schedule(work, row.proposal.final.draft)
+                    source = row.proposal.change.work if row.proposal.change else store.load(key)
+                    schedule(source, row.proposal.final.draft)
 
     comment = st.text_area("Comments or requested changes", key=f"change_{key}_{latest.id if latest else 0}",
                            placeholder="For example, move practice away from Friday.")

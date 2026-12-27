@@ -22,3 +22,18 @@
   .focus div:last-child {text-align:left;}
   .mast span {font-size:11px; padding:5px;}
 }
+
+.mast strong::before {content:"";width:28px;height:28px;background:#2854cb;
+  clip-path:polygon(0 41%,100% 0,58% 100%,46% 57%,85% 16%,40% 52%);}
+.welcome {padding:26px 30px; margin:4px 0 8px; gap:16px;}
+.welcome h1 {font-size:clamp(25px,3vw,34px); line-height:1.2; margin:6px 0 10px; padding:0; color:#fff;}
+.welcome .steps {padding:10px 15px; border:1px solid #ffffff45; border-radius:12px;
+  background:#ffffff12; font-weight:600; color:#fff;}
+.stMainBlockContainer [data-testid="stVerticalBlockBorderWrapper"] {border-radius:14px;}
+.stMainBlockContainer [role="tablist"] {gap:clamp(10px,3vw,36px);}
+.stMainBlockContainer [role="tab"] p {font-weight:600;}
+@media(max-width:780px) {
+  .welcome .steps {display:none;}
+  .welcome {padding:20px;}
+  .stMainBlockContainer [role="tab"] p {font-size:13px;}
+}

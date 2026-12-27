@@ -22,21 +22,26 @@ def upload(file):
     return {"name": file.name, "content": file.getvalue()}
 
 
-def setup_form() -> Setup | None:
-    st.title("Set up your revision")
-    st.write("Upload one datesheet for all exams. Add each outline and its past papers together.")
+def setup_form(on_practice=None) -> Setup | None:
+    st.html("""<section class="focus welcome">
+        <div><small>YOUR EXAM PLANNER</small><h1>Set up your revision</h1>
+        Add your exam dates, course material and daily study hours.</div>
+        <div class="steps">Upload &nbsp; &rarr; &nbsp; Check data &nbsp; &rarr; &nbsp; Plan</div>
+    </section>""")
     st.session_state.setdefault("course_ids", [0])
     st.session_state.setdefault("day_ids", [])
     files, hours = st.columns([3, 2], gap="large")
     errors = []
     courses = []
     with files:
+        st.subheader("Course files")
+        st.caption("Use one datesheet for all exams. PDF, PPTX, PNG and JPEG are supported.")
         datesheet = st.file_uploader("Exam datesheet", type=FILE_TYPES, key="datesheet")
         if not datesheet:
             errors.append("Upload your exam datesheet.")
         for position, i in enumerate(st.session_state.course_ids, 1):
             with st.container(border=True):
-                label, delete = st.columns([4, 1])
+                label, delete = st.columns([3, 1.4])
                 label.subheader(f"Course {position}")
                 if len(st.session_state.course_ids) > 1:
                     delete.button("Remove", key=f"remove_{i}", on_click=remove_row,
@@ -67,6 +72,11 @@ def setup_form() -> Setup | None:
             overrides[day] = amount
             st.button("Remove date", key=f"drop_{i}", on_click=remove_row, args=("day_ids", i))
         st.button("Add date", icon=":material/add:", on_click=add_row, args=("day_ids",))
+    with hours, st.container(border=True):
+        st.subheader("First time here?")
+        st.caption("Open a sample plan starting today. Try approval and progress tracking without files or an API key.")
+        st.button("Open practice draft", key="open_practice", on_click=on_practice,
+                  icon=":material/play_circle:", width="stretch")
     submitted = st.button("Read my files", type="primary")
     if errors:
         st.session_state.pop("flow", None)
@@ -80,7 +90,14 @@ def setup_form() -> Setup | None:
                      datesheet=upload(datesheet), courses=courses)
         previous = st.session_state.get("flow")
         if previous and current != previous.setup:
-            st.session_state.pop("flow", None)
+            if (current.courses, current.datesheet, current.as_of) != (
+                    previous.setup.courses, previous.setup.datesheet, previous.setup.as_of):
+                st.session_state.pop("flow", None)
+            else:
+                previous.setup = current
+                return None
+        if previous and previous.sources and current == previous.setup:
+            return None
         return current if submitted else None
     except ValidationError as exc:
         st.session_state.pop("flow", None)

@@ -17,11 +17,11 @@ def evaluation(store):
         left, right = st.columns([3, 2])
         names = left.multiselect("Cases", list(catalog), default=["S01"],
                                  format_func=lambda k: f"{k} / {catalog[k].description}")
-        configurations = right.multiselect("Configurations", list(CONFIGS), default=list(CONFIGS),
-                                           format_func=lambda key: f"{key} / {CONFIGS[key]}")
+        configurations = right.multiselect("Configurations", list(CONFIGS), default=list(CONFIGS))
         repeats = left.number_input("Repeats per case", min_value=1, step=1, value=1)
         grade = right.checkbox("Separate Gemini judge (1 to 5)", value=True)
         selected = [catalog[name] for name in names]
+        st.caption("   /   ".join(f"**{code}** {name}" for code, name in CONFIGS.items()))
         count = len(selected) * len(configurations) * repeats
         st.caption(f"Protocol {PROTOCOL} / {count} attempts. Live tests send selected case text "
                    "and student inputs to Gemini. Judging also sends the reference. "

@@ -16,6 +16,7 @@ class Workspace(Record):
     overrides: dict[date, DailyHours]
     papers: tuple[str, ...]
     steps: tuple[Step, ...]
+    practice: bool = False
 
     @classmethod
     def from_flow(cls, flow: Coordinator):
@@ -49,7 +50,7 @@ class Store:
     def save(self, workspace: Workspace) -> int:
         payload = workspace.model_dump_json()
         courses = ", ".join(c.name for c in workspace.verified.courses)
-        label = f"{workspace.verified.as_of} / {courses}"
+        label = ("Practice / " if workspace.practice else "") + f"{workspace.verified.as_of} / {courses}"
         with self.connection() as db:
             db.execute("INSERT OR IGNORE INTO workspaces(label,payload) VALUES (?,?)",
                        (label, payload))

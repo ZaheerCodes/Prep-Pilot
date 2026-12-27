@@ -58,7 +58,7 @@ def prepare_change(base: int, work: Workspace, marks: dict[Session, Status], tod
             rows[row.course, row.topic] = row
     revised = Workspace(
         verified=verified, ranking=[rows[r.course, r.topic] for r in work.ranking],
-        usual_hours=hours, overrides=changes, papers=work.papers, steps=work.steps,
+        usual_hours=hours, overrides=changes, papers=work.papers, steps=work.steps, practice=work.practice,
     )
     return Change(base=base, work=revised, start=start, completed=completed, missed=missed,
                   triggers=triggers or ["Student requested a new schedule"])
