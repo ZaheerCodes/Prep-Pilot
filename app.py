@@ -1,0 +1,28 @@
+"""PrepPilot browser entry point. Run with streamlit run app.py."""
+from pathlib import Path
+
+import streamlit as st
+
+from preppilot.models import RankingRequest
+from preppilot.ui import screens
+
+ROOT = Path(__file__).resolve().parent
+st.set_page_config(page_title="PrepPilot", page_icon=":material/flight_takeoff:", layout="wide")
+st.html(ROOT / "preppilot/ui/styles.css")
+
+if "request" not in st.session_state:
+    sample = ROOT / "examples/verified.json"
+    st.session_state.request = RankingRequest.model_validate_json(sample.read_bytes())
+
+request = st.session_state.request
+screens.header(request.as_of)
+if 'screen' not in st.session_state or st.session_state.pop('show_results', False):
+    st.session_state.screen = 'Topic priorities'
+page = st.radio(
+    "Planner", ["Check data", "Topic priorities"], index=None,
+    horizontal=True, label_visibility="collapsed", key="screen",
+)
+if page == "Check data":
+    screens.check_data(request)
+else:
+    screens.priorities(request)

@@ -1,0 +1,29 @@
+import unittest
+from pathlib import Path
+
+from streamlit.testing.v1 import AppTest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PlannerTests(unittest.TestCase):
+    def test_confirm_and_rank(self):
+        sample = ROOT / "examples/verified.json"
+        original = sample.read_bytes()
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=10).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.title.values, ["Topic priorities"])
+        self.assertIn("Transactions", app.markdown[2].value)
+
+        app.radio[0].set_value("Check data").run()
+        app.select_slider[0].set_value(5)
+        app.number_input[0].set_value(50.0)
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.title.values, ["Topic priorities"])
+        self.assertIn("Deadlocks", app.markdown[2].value)
+
+        app.radio[0].set_value("Check data").run()
+        self.assertEqual(app.select_slider[0].value, 5)
+        self.assertEqual(app.number_input[0].value, 50.0)
+        self.assertEqual(sample.read_bytes(), original)

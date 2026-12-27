@@ -1,0 +1,24 @@
+.stMainBlockContainer {max-width: 1090px; padding: 3.6rem 2rem 4rem;}
+.mast, .mast strong, .focus {display:flex; align-items:center; justify-content:space-between;}
+.mast {padding-bottom:16px; border-bottom:1px solid #dbe3f0;}
+.mast strong {gap:10px; font-size:23px; letter-spacing:-1px;}
+.mast span {font-size:13px; font-weight:600; color:#35569d; background:#e5edff; padding:6px 12px; border-radius:20px;}
+.focus {padding:24px 30px; border-radius:18px; color:#e4ebff; font-size:14px;
+  background:repeating-radial-gradient(circle at 64% 165%, transparent 0 21px,#ffffff0d 22px 23px),linear-gradient(110deg,#152f68,#305bd2);}
+.focus small {font-weight:700; letter-spacing:1.7px; color:#bbd6ff;}
+.focus h2,.focus b {display:block; color:white; font-size:30px; line-height:1.25; padding:5px 0; margin:0;}
+.focus div:last-child {text-align:right;}
+.ranking {overflow-x:auto; border:1px solid #dbe3f0; border-radius:16px; background:white;}
+.ranking table {border-collapse:collapse; width:100%; font-size:15px; font-variant-numeric:tabular-nums;}
+.ranking th,.ranking td {text-align:left; padding:12px 17px; border:0; white-space:nowrap;}
+.ranking th {background:#edf2fa; font-size:13px; color:#445775;}
+.ranking td {border-top:1px solid #edf1f7;}
+.ranking span,.ranking td:first-child {font-size:13px; color:#5c6c87;}
+.ranking b {color:#2854cb;}
+.ranking progress {display:block; width:76px; height:6px; accent-color:#2854cb;}
+@media(max-width:600px){
+  .stMainBlockContainer {padding-inline:1rem;}
+  .focus {padding:16px; gap:12px; flex-wrap:wrap;}
+  .focus div:last-child {text-align:left;}
+  .mast span {font-size:11px; padding:5px;}
+}
