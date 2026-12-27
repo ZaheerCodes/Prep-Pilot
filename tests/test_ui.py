@@ -1,3 +1,5 @@
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 
@@ -7,6 +9,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PlannerTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        env = patch.dict("os.environ", PREPPILOT_DB=str(Path(directory.name) / "test.sqlite"))
+        env.start()
+        self.addCleanup(env.stop)
+
     def test_confirm_and_rank(self):
         sample = ROOT / "examples/verified.json"
         original = sample.read_bytes()

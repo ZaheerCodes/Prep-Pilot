@@ -1,3 +1,4 @@
+from tempfile import TemporaryDirectory
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
@@ -13,7 +14,15 @@ from preppilot.services.documents import extract_sources
 
 
 class ReaderTests(unittest.TestCase):
+    def setUpDatabase(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        env = patch.dict("os.environ", PREPPILOT_DB=str(Path(directory.name) / "test.sqlite"))
+        env.start()
+        self.addCleanup(env.stop)
+
     def setUp(self):
+        self.setUpDatabase()
         case = load_case(Path(__file__).resolve().parents[1] / "docs/research/TC001")
         self.sources = extract_sources(case)
         self.reply = """{"courses":[

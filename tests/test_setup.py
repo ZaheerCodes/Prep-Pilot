@@ -1,3 +1,4 @@
+from tempfile import TemporaryDirectory
 import json
 from datetime import date
 from unittest.mock import patch
@@ -15,6 +16,13 @@ CASE = ROOT / "docs/research/TC001"
 
 
 class SetupTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        env = patch.dict("os.environ", PREPPILOT_DB=str(Path(directory.name) / "test.sqlite"))
+        env.start()
+        self.addCleanup(env.stop)
+
     def test_research_case(self):
         setup = load_case(CASE)
         self.assertEqual(setup.hours_on(date(2027, 1, 7)), 4)

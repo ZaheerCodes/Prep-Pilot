@@ -1,5 +1,7 @@
 """PrepPilot browser entry point. Run with streamlit run app.py."""
+import os
 from pathlib import Path
+from preppilot.storage import Store, Workspace
 
 import streamlit as st
 
@@ -14,14 +16,27 @@ st.set_page_config(page_title="PrepPilot", page_icon=":material/flight_takeoff:"
 st.html(ROOT / "preppilot/ui/styles.css")
 st.html('<div class="mast"><strong>PrepPilot</strong><span>Exam revision</span></div>')
 
-setup_tab, demo_tab = st.tabs(["Setup", "Try sample data"])
+store = Store(Path(os.getenv("PREPPILOT_DB", ROOT / "data/preppilot.sqlite")))
+setup_tab, saved_tab, demo_tab = st.tabs(["Setup", "Saved work", "Try sample data"])
 with setup_tab:
     flow = document_reader(setup_form())
     if flow and flow.ranking:
+        key = store.save(Workspace.from_flow(flow))
+        st.success(f"Saved locally as #{key}. Resume from Saved work.")
         screens.priorities(flow.ranking)
         screens.edit_hours(flow)
         st.download_button("Download verified inputs", flow.verified.model_dump_json(indent=2),
                            file_name="verified.json", mime="application/json")
+
+with saved_tab:
+    choices = store.choices()
+    if not choices:
+        st.info("Confirm topics in Setup to save your first workspace on this computer.")
+    else:
+        key = st.selectbox("Saved setup", list(choices), format_func=lambda k: f"#{k} / {choices[k]}")
+        saved = store.load(key)
+        st.caption(f"{saved.usual_hours:g} hours per day / {len(saved.overrides)} date changes")
+        screens.priorities(saved.ranking)
 
 with demo_tab:
     if "request" not in st.session_state:
