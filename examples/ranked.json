@@ -1,0 +1,52 @@
+[
+  {
+    "course": "Database Systems",
+    "topic": "Transactions",
+    "weightage": 0.5,
+    "weakness": 4.0,
+    "days_left": 8,
+    "priority": 0.25,
+    "hours": 4.0,
+    "reason": "50.00% weight, rating 4, divided by 8 day(s)"
+  },
+  {
+    "course": "Operating Systems",
+    "topic": "Deadlocks",
+    "weightage": 0.3,
+    "weakness": 4.0,
+    "days_left": 5,
+    "priority": 0.24,
+    "hours": 4.0,
+    "reason": "30.00% weight, rating 4, divided by 5 day(s)"
+  },
+  {
+    "course": "Operating Systems",
+    "topic": "Scheduling",
+    "weightage": 0.5,
+    "weakness": 2.0,
+    "days_left": 5,
+    "priority": 0.2,
+    "hours": 2.0,
+    "reason": "50.00% weight, rating 2, divided by 5 day(s)"
+  },
+  {
+    "course": "Database Systems",
+    "topic": "Normalization",
+    "weightage": 0.5,
+    "weakness": 3.0,
+    "days_left": 8,
+    "priority": 0.1875,
+    "hours": 2.5,
+    "reason": "50.00% weight, rating 3, divided by 8 day(s)"
+  },
+  {
+    "course": "Operating Systems",
+    "topic": "Paging",
+    "weightage": 0.2,
+    "weakness": 3.6,
+    "days_left": 5,
+    "priority": 0.144,
+    "hours": 3.0,
+    "reason": "20.00% weight, rating 3, quiz below 60% (x1.2), divided by 5 day(s)"
+  }
+]

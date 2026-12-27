@@ -1,0 +1,23 @@
+{
+  "as_of": "2027-01-07",
+  "courses": [
+    {
+      "name": "Operating Systems",
+      "exam_date": "2027-01-12",
+      "exam_time": "09:00",
+      "topics": [
+        {"name": "Deadlocks", "marks": 30, "rating": 4},
+        {"name": "Paging", "marks": 20, "rating": 3, "quiz_score": 55},
+        {"name": "Scheduling", "marks": 50, "rating": 2}
+      ]
+    },
+    {
+      "name": "Database Systems",
+      "exam_date": "2027-01-15",
+      "topics": [
+        {"name": "Normalization", "rating": 3, "hours_override": 2.5},
+        {"name": "Transactions", "rating": 4}
+      ]
+    }
+  ]
+}
