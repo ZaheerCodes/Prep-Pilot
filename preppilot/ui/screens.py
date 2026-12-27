@@ -1,22 +1,10 @@
 """Preview the two working views with the bundled example."""
-from datetime import date
 from html import escape
 
 import streamlit as st
 
 from preppilot.agents.priority import rank_topics
 from preppilot.models import RankingRequest
-
-
-def header(day: date) -> None:
-    st.html(f"""
-    <div class="mast">
-      <strong><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-        <rect width="36" height="36" rx="11" fill="#2854cb"/>
-        <path fill="white" d="M6 16 30 6 20 30 16 20 26 10 14 19Z"/>
-      </svg>PrepPilot</strong>
-      <span>Sample data &nbsp; &middot; &nbsp; {day:%d %b %Y}</span>
-    </div>""")
 
 
 def check_data(request: RankingRequest) -> None:
