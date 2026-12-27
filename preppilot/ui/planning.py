@@ -1,9 +1,6 @@
 """Draft preview, review evidence and explicit approval actions."""
 from collections import defaultdict
 from datetime import date
-from preppilot.ui.replanning import changes, comparison
-from preppilot.workflow.replanning import prepare_change
-
 from pathlib import Path
 import json
 
@@ -13,6 +10,9 @@ from preppilot.agents.reviewer import bottlenecks
 from preppilot.agents.scheduler import Draft, topics, exams
 from preppilot.plans import Plans
 from preppilot.ui.today import today_view
+from preppilot.ui.replanning import changes, comparison
+from preppilot.workflow.replanning import prepare_change
+from preppilot.ui.calendar import calendar_panel
 from preppilot.services.gemini import Gemini
 from preppilot.storage import Store, Workspace
 from preppilot.workflow.planning import Proposal, generate_plan
@@ -93,6 +93,7 @@ def planner(store: Store, key: int):
     pending = latest and latest.status == "draft"
     if approved:
         today_view(plans, work, approved)
+        calendar_panel(plans, approved)
         updates = changes(plans, approved, work, latest if pending else None)
         if pending and latest.proposal.change:
             comparison(approved, latest, work)
