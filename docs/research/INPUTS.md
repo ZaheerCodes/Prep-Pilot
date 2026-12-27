@@ -2,7 +2,7 @@
 
 **One test case represents one student preparing for a set of exams.** The student uploads documents and fills in a form. As the researcher, you record those choices and prepare an answer key so you can check the system later.
 
-Start with [TC001](TC001/). It contains a complete example you can copy. You can prepare cases now, before the application is finished.
+Start with [TC001](TC001/). It contains a complete example you can copy. The [evaluation guide](EVALUATION.md) explains how to run your cases and interpret the results.
 
 ## 1. What files does the student upload?
 
@@ -152,8 +152,8 @@ For a deliberately invalid case, describe the error and expected response in `no
 
 Keep the original inputs unchanged once testing starts. For each run, save the case ID, configuration, software version, model and settings, run number and actual output. Running TC001 five times is still one case with five runs.
 
-**Ready now.** You can prepare the documents and both JSON files. The Priority Analyst already accepts verified.json. Upload processing, OCR and automatic loading of case.json are pending.
+**Run a case.** Put the complete case folder under `data/cases/` and refresh Evaluation. The app loads case.json and verified.json. In Setup, upload the source documents directly to test the student workflow.
 
 **Decide before scoring.** Agree on the minimum topic weight, quiz adjustment, hour estimates, revision lengths, handling of ambiguous marks, success criteria and case count. Keep predicted scores and schedules out of the answer key. These experiments measure plan quality, not changes in exam performance.
 
-**Later re-planning cases.** For now, describe events such as a missed session, an edited plan or a changed exam date in plain language. Keep them separate from the initial inputs until the event format is defined.
+**Later re-planning cases.** For now, describe events such as a missed session, an edited plan or a changed exam date in plain language. Keep them separate from the initial inputs. The [recorded re-planning example](../../examples/TC001-replan.json) shows the original schedule, changes and reviewed replacement.
