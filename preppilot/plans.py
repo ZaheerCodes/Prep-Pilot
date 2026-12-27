@@ -9,6 +9,7 @@ from preppilot.agents.reviewer import review
 from preppilot.models import Record
 from preppilot.storage import Store
 from preppilot.workflow.planning import Proposal
+from preppilot.workflow.replanning import review_change
 
 
 class Version(Record):
@@ -34,6 +35,15 @@ class Plans:
                 version INTEGER REFERENCES plans(id), session TEXT, status TEXT NOT NULL,
                 PRIMARY KEY(version, session)
             )""")
+
+    def current(self, key: int):
+        return next((v for v in self.history(key) if v.status == "approved"), None)
+
+    def active_work(self, key: int):
+        current = self.current(key)
+        if current and current.proposal.change:
+            return current.proposal.change.work
+        return self.store.load(key)
 
     def progress(self, version: int):
         with self.store.connection() as db:
@@ -72,9 +82,29 @@ class Plans:
             if not row:
                 raise ValueError("This draft is no longer current. Refresh the page.")
             if approve:
-                final = Proposal.model_validate_json(row[0]).final
-                if not final.draft or not final.report or not final.report.passed or not review(work, final.draft).passed:
+                proposal = Proposal.model_validate_json(row[0])
+                final = proposal.final
+                change = proposal.change
+                current = db.execute("SELECT id FROM plans WHERE workspace=? AND status='approved'",
+                                     (key,)).fetchone()
+                if change and (not current or current[0] != change.base):
+                    raise ValueError("The approved plan changed. Generate a new draft.")
+                if current:
+                    marks = monitor.marks(db, current[0])
+                    expected = {}
+                    if change:
+                        expected = {s: "Studied" for s in change.completed}
+                        expected.update({s: "Not studied" for s in change.missed})
+                    if marks != expected:
+                        raise ValueError("Progress changed. Generate a new draft.")
+                if not final.draft or not final.report or not final.report.passed:
                     raise ValueError("Only a plan that passed review can be approved.")
+                report = review_change(change, final.draft) if change else review(work, final.draft)
+                if not report.passed:
+                    raise ValueError("The plan no longer passes review.")
+                if change:
+                    for block in change.completed:
+                        monitor.record(db, version, final.draft, block, "Studied", change.start)
                 db.execute("""UPDATE plans SET status='superseded'
                               WHERE workspace=? AND status='approved'""", (key,))
             db.execute("UPDATE plans SET status=?,comment=? WHERE id=?",

@@ -1,5 +1,8 @@
 """Draft preview, review evidence and explicit approval actions."""
 from collections import defaultdict
+from datetime import date
+from preppilot.ui.replanning import changes, comparison
+from preppilot.workflow.replanning import prepare_change
 
 from pathlib import Path
 import json
@@ -82,13 +85,17 @@ def preview(work: Workspace, proposal: Proposal):
 
 
 def planner(store: Store, key: int):
-    work = store.load(key)
     plans = Plans(store)
+    work = plans.active_work(key)
     history = plans.history(key)
     latest = history[0] if history else None
     approved = next((row for row in history if row.status == "approved"), None)
+    pending = latest and latest.status == "draft"
     if approved:
         today_view(plans, work, approved)
+        updates = changes(plans, approved, work, latest if pending else None)
+        if pending and latest.proposal.change:
+            comparison(approved, latest, work)
     st.header("Revision plan")
     st.caption("Gemini receives topics, study estimates, exam dates, availability and your comments. "
                "Each topic gets two 15-minute revisions. Each course gets one hour of practice.")
@@ -104,7 +111,7 @@ def planner(store: Store, key: int):
                 schedule(work, approved.proposal.final.draft)
     if latest:
         st.subheader(f"Plan #{latest.id} / {latest.status.title()}")
-        preview(work, latest.proposal)
+        preview(latest.proposal.change.work if latest.proposal.change else work, latest.proposal)
         if latest.comment:
             st.text(latest.comment)
     if len(history) > 1:
@@ -116,17 +123,18 @@ def planner(store: Store, key: int):
                 if row.proposal.final.draft:
                     schedule(work, row.proposal.final.draft)
 
-    pending = latest and latest.status == "draft"
     comment = st.text_area("Comments or requested changes", key=f"change_{key}_{latest.id if latest else 0}",
                            placeholder="For example, move practice away from Friday.")
     previous = latest.proposal.final.draft if latest else None
     label = "Edit and review" if previous and pending else "Generate plan"
+    if approved:
+        label = "Re-plan remaining work"
     actions = st.columns(3)
     generate = actions[0].button(label, type="primary", key="plan_generate")
     if pending:
-        reject = actions[1].button("Reject", key="plan_reject")
+        reject = actions[1].button("Keep current" if approved else "Reject", key="plan_reject")
         passed = latest.proposal.final.report and latest.proposal.final.report.passed
-        approve = actions[2].button("Approve", disabled=not passed, key="plan_approve")
+        approve = actions[2].button("Approve new" if approved else "Approve", disabled=not passed, key="plan_approve")
         if approve or reject:
             try:
                 plans.decide(key, latest.id, approve, comment)
@@ -135,12 +143,21 @@ def planner(store: Store, key: int):
                 return
             st.rerun()
     if generate:
-        if pending and previous and not comment.strip() and latest.proposal.final.report.passed:
+        if not approved and pending and previous and not comment.strip() and latest.proposal.final.report.passed:
             st.warning("Describe the change you want before requesting an edit.")
             return
         with st.spinner("Scheduling and checking your plan. Up to three rounds..."):
             try:
-                result = generate_plan(work, Gemini(Draft), previous, comment.strip())
+                change = None
+                if approved:
+                    change = prepare_change(approved.id, work, plans.progress(approved.id),
+                                            date.today(), **updates)
+                    if not pending:
+                        previous = approved.proposal.final.draft
+                result = generate_plan(work, Gemini(Draft), previous, comment.strip(), change)
+            except ValueError as error:
+                st.error(str(error))
+                return
             except RuntimeError as error:
                 st.error(str(error))
                 return

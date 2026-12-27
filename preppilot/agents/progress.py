@@ -9,7 +9,7 @@ Status = Literal["Studied", "Not studied"]
 
 
 def description(work: Workspace, block: Session) -> str:
-    if block.kind == "practice":
+    if block.task in exams(work):
         return f"{exams(work)[block.task].name} / Past paper"
     row = topics(work)[block.task]
     return f"{row.course} / {row.topic} ({block.kind})"

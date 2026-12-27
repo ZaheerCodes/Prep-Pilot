@@ -8,6 +8,7 @@ from preppilot.models import RankingRequest
 from preppilot.agents.priority import rank_topics
 from preppilot.ui.reader import document_reader
 from preppilot.storage import Store, Workspace
+from preppilot.plans import Plans
 from preppilot.ui.planning import planner, recorded_plans
 from preppilot.ui import screens
 from preppilot.ui.setup import setup_form
@@ -35,10 +36,10 @@ with saved_tab:
         st.info("Confirm topics in Setup to save your first workspace on this computer.")
     else:
         key = st.selectbox("Saved setup", list(choices), format_func=lambda k: f"#{k} / {choices[k]}")
-        saved = store.load(key)
+        saved = Plans(store).active_work(key)
         st.caption(f"{saved.usual_hours:g} hours per day / {len(saved.overrides)} date changes")
         with st.expander("View saved priorities"):
-            screens.priorities(saved.ranking)
+            screens.priorities(sorted(saved.ranking, key=lambda row: -row.priority))
         planner(store, key)
 
 with demo_tab:

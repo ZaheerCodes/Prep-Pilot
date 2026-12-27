@@ -10,6 +10,7 @@ from preppilot.agents.scheduler import Draft, propose
 from preppilot.models import Record
 from preppilot.storage import Workspace
 from preppilot.workflow.coordinator import Step
+from preppilot.workflow.replanning import Change, remaining, review_change
 
 MAX_ROUNDS = 3
 
@@ -23,6 +24,7 @@ class Round(Record):
 class Proposal(Record):
     rounds: tuple[Round, ...]
     comment: str
+    change: Change | None = None
 
     @property
     def final(self) -> Round:
@@ -30,7 +32,8 @@ class Proposal(Record):
 
 
 def generate_plan(work: Workspace, generate: Callable[[str], str],
-                  previous: Draft | None = None, comment: str = "") -> Proposal:
+                  previous: Draft | None = None, comment: str = "",
+                  change: Change | None = None) -> Proposal:
     rounds = []
     feedback = ()
     for number in range(1, MAX_ROUNDS + 1):
@@ -38,7 +41,10 @@ def generate_plan(work: Workspace, generate: Callable[[str], str],
         started = perf_counter()
         error = None
         try:
-            draft = propose(work, generate, previous, feedback, comment)
+            if change:
+                draft = remaining(change, generate, previous, feedback, comment)
+            else:
+                draft = propose(work, generate, previous, feedback, comment)
         except (ValueError, ServerError, TransportError, TimeoutError) as exc:
             error = type(exc).__name__
             draft = None
@@ -51,7 +57,7 @@ def generate_plan(work: Workspace, generate: Callable[[str], str],
             feedback += ("Return valid JSON with positive hours for every session.",)
             continue
         started = perf_counter()
-        report = review(work, draft)
+        report = review_change(change, draft) if change else review(work, draft)
         check = Step(agent="Reviewer", attempt=number, error=None, tokens=None, model=None,
                      elapsed_ms=round((perf_counter()-started)*1000))
         rounds.append(Round(draft=draft, report=report, steps=[step, check]))
@@ -59,4 +65,4 @@ def generate_plan(work: Workspace, generate: Callable[[str], str],
             break
         feedback = report.issues
         previous = draft
-    return Proposal(rounds=rounds, comment=comment)
+    return Proposal(rounds=rounds, comment=comment, change=change)
