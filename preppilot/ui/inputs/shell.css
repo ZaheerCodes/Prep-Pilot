@@ -1,0 +1,16 @@
+:is(#stMain, [data-testid="stMain"]):has(.st-key-input_screen) {
+    background: #f9faf7;
+}
+:is(#stMain, [data-testid="stMain"]) .stMainBlockContainer:has(.st-key-input_screen) {
+    padding: 36px clamp(20px, 3.35vw, 48px) 48px;
+    max-width: 1390px;
+    min-width: 0;
+}
+body:has(.st-key-input_screen) [data-testid="stHeader"] {
+    display: none;
+}
+@media (max-width: 850px) {
+    :is(#stMain, [data-testid="stMain"]) .stMainBlockContainer:has(.st-key-input_screen) {
+        padding: 22px 16px 32px;
+    }
+}

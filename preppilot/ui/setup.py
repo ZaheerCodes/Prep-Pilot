@@ -2,7 +2,6 @@
 from dataclasses import dataclass, field
 from datetime import date
 from hashlib import sha256
-from html import escape
 from time import perf_counter
 
 import streamlit as st
@@ -13,7 +12,7 @@ from preppilot.models import RankingRequest
 from preppilot.services.documents import SourceText, read_text
 from preppilot.setup import FILE_TYPES, Document
 from preppilot.storage import CourseTopic, Workspace
-from preppilot.ui.layout import badge, describe_error, select_workspace
+from preppilot.ui.layout import describe_error, select_workspace
 from preppilot.workflow.coordinator import Coordinator, PreparedSetup, Step
 from preppilot.workflow.exam_matching import match_exams
 
@@ -88,8 +87,8 @@ class SetupDraft:
         self.editing_course = course
         self.name_issue = ""
 
-    def rename_course(self, course, widget):
-        name = st.session_state[widget].strip()
+    def rename_course(self, course, name):
+        name = name.strip()
         if not name:
             self.name_issue = "Enter a course name."
             return
@@ -299,66 +298,6 @@ def current_draft(work=None):
     if work:
         draft.saved_availability = work.usual_hours, dict(work.overrides)
     return draft
-
-
-@st.dialog("Preview text", width="large")
-def preview_file(name, body):
-    st.subheader(name)
-    st.caption("Extracted text from the uploaded file")
-    with st.container(height=430):
-        st.html(f'<pre class="pp-preview">{escape(body)}</pre>')
-    if st.button("Close preview", type="primary"):
-        st.rerun()
-
-
-def upload_row(draft, prefix, slot, label, *, multiple=False, saved=False, disabled=False):
-    if slot in draft.queued:
-        message = st.empty()
-        message.info(f"Reading {label.lower()} locally...")
-        draft.refresh_files(slot)
-        message.empty()
-    checked = draft.files.get(slot, [])
-    with st.container(key=f"file_row_{slot}"):
-        name, status, preview, picker = st.columns([2.4, 1.05, 1.15, .85], vertical_alignment="center")
-        single = checked[0] if len(checked) == 1 else None
-        filename = single.name if single else (f"{len(checked)} files" if checked else "")
-        hint = filename or ("Confirmed in saved workspace" if saved else
-                            ("No papers selected" if multiple else "No file selected"))
-        name.html(f'<div class="pp-file">{escape(label)}<small>{escape(hint)}</small></div>')
-        with status:
-            if single and single.error:
-                badge("Unreadable", "red")
-            elif single:
-                badge("Text ready", "green")
-            elif not checked:
-                badge("Saved" if saved else ("Optional" if multiple else "Required"))
-        with preview:
-            if single and single.text and st.button(
-                "Preview text", key=f"{prefix}:preview:{slot}", help=f"Preview {single.name}"
-            ):
-                preview_file(single.name, single.text)
-        with picker:
-            with st.popover("Replace" if checked else "Upload", disabled=disabled):
-                widget = f"{prefix}:{slot}:{draft.picker_versions.get(slot, 0)}"
-                st.file_uploader(label, type=FILE_TYPES, accept_multiple_files=multiple, key=widget,
-                                 on_change=draft.collect, args=(slot, widget))
-                if checked:
-                    st.button("Remove files" if multiple else "Remove file", key=f"{prefix}:clear:{slot}",
-                              on_click=draft.clear, args=(slot,))
-        if single and single.error:
-            st.caption(single.error)
-        if len(checked) > 1:
-            for index, item in enumerate(checked):
-                file, file_status, action = st.columns([2.4, 1.05, 2], vertical_alignment="center")
-                file.text(item.name)
-                with file_status:
-                    badge("Unreadable" if item.error else "Text ready", "red" if item.error else "green")
-                if item.text and action.button("Preview text", key=f"{prefix}:preview:{slot}:{index}",
-                                               help=f"Preview {item.name}"):
-                    preview_file(item.name, item.text)
-                if item.error and not disabled:
-                    action.button("Remove unreadable file", key=f"{prefix}:remove:{slot}:{index}",
-                                  on_click=draft.clear, args=(slot, index))
 
 
 def extract_setup(draft):

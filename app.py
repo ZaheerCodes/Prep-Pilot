@@ -22,7 +22,7 @@ st.set_page_config(page_title="PrepPilot", page_icon=":material/flight_takeoff:"
 st.html(ROOT / "preppilot/ui/styles.css")
 st.html(ROOT / "preppilot/ui/schedule.css")
 st.html(ROOT / "preppilot/ui/datesheet.css")
-st.html(ROOT / "preppilot/ui/courses.css")
+
 
 store = Store(Path(os.getenv("PREPPILOT_DB", ROOT / "data/preppilot.sqlite")))
 plans = Plans(store)
@@ -64,7 +64,8 @@ approved = next((row for row in versions if row.status == "approved"), None)
 baseline = approved.proposal.workspace_inputs(initial) if approved else initial
 revision, staged = 0, baseline
 sidebar()
-if state.page != "Schedule":
+input_screen = state.page in ("Courses",)
+if state.page != "Schedule" and not input_screen:
     heading(state.page, *pages[state.page])
 if key and not recorded:
     try:
@@ -81,12 +82,12 @@ if (state.page in setup_pages and not recorded and not approved
     navigate("Schedule")
     st.rerun()
 
-if recorded:
+if recorded and not input_screen:
     badge("Recorded sample / Read-only", "blue")
-elif staged and staged.practice:
+elif staged and staged.practice and not input_screen:
     badge("Practice workspace", "blue")
 
-if state.page != "Schedule" or recorded:
+if not input_screen and (state.page != "Schedule" or recorded):
     workspace_feedback()
 
 if state.page == "Schedule":
@@ -98,7 +99,7 @@ if state.page == "Schedule":
 elif state.page == "Datesheet":
     datesheet_view(plans, key, staged, approved, revision, setup, recorded=recorded)
 elif state.page == "Courses":
-    courses_view(plans, key, staged, approved, revision, setup, recorded=recorded)
+    courses_view(plans, key, staged, approved, revision, setup, recorded=recorded, baseline=baseline)
 elif state.page == "Study Hours":
     study_hours_view(plans, key, staged, approved, revision, setup, recorded=recorded)
 elif state.page == "Topics Priority":
@@ -114,5 +115,5 @@ if not recorded and staged is None and state.page in setup_pages:
     extract_setup(setup)
     complete_setup(store, setup)
 
-if approved and not recorded and state.page != "Schedule":
+if approved and not recorded and state.page != "Schedule" and not input_screen:
     schedule_update_action(plans, approved, baseline, staged, revision)

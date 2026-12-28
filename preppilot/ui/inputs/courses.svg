@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <g id="course-hills">
+      <circle cx="209" cy="47" r="24" fill="var(--sun)"/>
+      <path d="M134 35h37m-20 4h46m15 5h46" stroke="white" opacity=".7" stroke-width="1.8"/>
+      <path fill="var(--land)" opacity=".25" d="m0 90 73-21 45 6 29-19 11 4 21-12 26 13 39-20 61 34 60-26 96 19 121 23Z"/>
+      <path fill="var(--land)" opacity=".49" d="m131 89 53-22 17 5 55-43 36 29 15-8 67 34 39 6Z"/>
+      <path fill="white" d="m227 52 29-23 17 14-10-3 2 6-11-7-10 9 2-6Z"/>
+      <path fill="var(--land)" opacity=".62" d="M90 91 128 82 148 75 170 73 228 89 291 63 310 70 367 41 424 73 481 57 590 90Z"/>
+      <path fill="var(--land)" opacity=".42" d="M10 93C118 91 96 56 222 83S313 47 384 73 543 43 750 59V90Z"/>
+      <path fill="var(--land)" d="m135 84 3-14 3 13h-3l8-22 6 22 4-15 5 13zm158 2 5-22 5 19 5-13 4 10 7-18 5 20 8-28 7 26 5-15 5 19z"/>
+      <path fill="var(--land)" opacity=".61" d="M0 92Q77 69 144 79T296 81Q389 56 517 89Z"/>
+      <path fill="none" stroke="var(--accent)" stroke-width="1.5" d="m265 18 5 2 4-2m-112 2 4 2 3-2m0 4 3 2 4-2"/>
+      <path d="M0 64C29 65 50 18 85 39S67 67 75 42Q82 24 116 31" stroke="var(--accent)" stroke-width="1.35" stroke-dasharray="2 5" stroke-linecap="round" fill="none"/>
+      <use href="#flight-plane" transform="translate(123 12) scale(.37)"/>
+    </g>
+    <g id="flight-plane">
+      <path fill="#fff" d="M0 33 100 0 37 51ZM46 56 100 0 77 88Z"/>
+      <path fill="#80bab5" d="M37 51 100 0 39 84Z"/><path fill="#619d9c" d="M39 84 46 56 65 64Z"/>
+      <path fill="#cce4e8" d="M100 0 77 88 70 81Z"/>
+    </g>
+    <clipPath id="globe"><circle cx="190" cy="160" r="128"/></clipPath>
+    <g id="course-empty">
+      <g clip-path="url(#globe)">
+        <rect width="380" height="300" fill="#b5dbcf"/>
+        <use href="#landscape" transform="translate(-327 36) scale(.69)"/>
+      </g>
+      <ellipse cx="190" cy="299" rx="164" ry="10" fill="#e0eee6"/>
+      <path fill="#0b4941" d="M42 202 190 224 338 202 358 281 212 299Q190 316 168 299L22 281Z"/>
+      <path fill="#269778" d="M45 193 190 232 335 193 355 274 190 296 25 274Z"/>
+      <g id="leaf">
+        <path fill="#b4dace" d="M190 236 330 192 346 269Q208 269 190 295Z"/>
+        <path fill="#e2ecde" d="M190 225Q220 198 326 186L342 262Q218 262 190 292Z"/>
+        <path fill="#f6f3dc" d="M190 221Q244 188 321 173L336 255Q225 255 190 291Z"/>
+        <path fill="currentColor" d="M190 214C222 181 280 192 316 167L331 250C278 254 233 243 190 290Z"/>
+        <path d="M208 216Q234 196 305 193m-97 33q26-20 97-23m-97 33q26-20 97-23m-97 33q26-20 97-23m-97 33q26-20 66-15" stroke="#aec6b4" stroke-width="2.7" fill="none" stroke-linecap="round"/>
+      </g>
+      <use href="#leaf" color="#fffdf0"/><use href="#leaf" transform="translate(380 0) scale(-1 1)" color="#fbf2d7"/>
+      <path fill="#eb8053" d="M267 251h17l6 32-9-8-9 8Z"/>
+      <path d="M13 128C45 134 65 56 111 94S107 168 98 119Q94 77 191 74" stroke="#136653" stroke-dasharray="3 7" fill="none" stroke-width="2" stroke-linecap="round"/>
+      <use href="#flight-plane" transform="translate(195 14)"/>
+      <use href="#stars" color="#efac50" transform="translate(93 103) scale(1.8)"/>
+    </g>
+  </defs>
+</svg>

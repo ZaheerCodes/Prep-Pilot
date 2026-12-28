@@ -1,0 +1,198 @@
+/* Styles inside the setup component shadow root. */
+:host {display: block; width: 100%; min-width: 0;}
+#input-page {
+    --ink: #162f30;
+    --body: #355052;
+    --muted: #5c706f;
+    --green: #0d6856;
+    --dark: #124a40;
+    --line: #e2e8e3;
+    --paper: #f9faf7;
+    --red: #c23841;
+    color: var(--ink);
+    font: 16px/1.35 "Segoe UI", system-ui, sans-serif;
+    container-type: inline-size;
+    min-width: 0;
+    scroll-margin-top: 26px;
+    overflow-wrap: anywhere;
+}
+*, *::before, *::after {box-sizing: border-box;}
+h1, h2, h3, p {margin: 0; padding: 0;}
+h1, h2, h3 {line-height: 1.2;}
+h1 {font-size: 35px; letter-spacing: -1.15px; display: flex; align-items: center; gap: 18px;}
+h2 {font-size: 25px; letter-spacing: -.55px;}
+h3 {font-size: 17px; margin: 20px 0 0; color: var(--green);}
+strong, b {font-weight: 600;}
+button {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: none; color: inherit; padding: 0; border: none;
+    font: inherit; line-height: 1.25; font-weight: 600; cursor: pointer;
+    overflow-wrap: anywhere;
+    transition: color .15s, background-color .15s, box-shadow .15s, transform .15s;
+}
+button:disabled {cursor: default;}
+button:focus-visible, .change-list:focus-visible {outline: 3px solid #298579; outline-offset: 2px;}
+button:active:enabled {transform: translateY(1px);}
+.icon {
+    width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+header, .actions, .row, .pop-title, .file-info, .modal-actions, .pill, .toast {
+    display:flex; align-items:center; gap:12px;
+}
+header, .pop-title, .modal-actions {justify-content:space-between;}
+header {min-height:48px;margin-bottom:28px;gap:22px;flex-wrap:wrap;}
+.actions {flex-wrap:wrap;}
+.update {
+    background: #d43e43; position: relative; border-radius: 50%; width: 37px; height: 37px;
+    color: white; flex: none;
+}
+.update:hover {background: #b72836; box-shadow: 0 3px 10px #99263230;}
+.update .icon {width: 22px; height: 22px; stroke-width: 2.2;}
+.update span {
+    position: absolute; top: -9px; left: 22px; min-width: 23px; height: 23px; padding-inline: 4px;
+    border: 2px solid var(--paper); background: var(--ink); color: white;
+    border-radius: 20px; font-size: 12px; font-weight: 700; line-height: 19px;
+}
+.mint {
+    --wash: #f0f6e9; --tint: #e2f3ea; --label: #145643; --accent: #0d6856;
+    --title: #162f30; --edge: #b6dacb; --sky: url(#dawn); --sun: #ffbd62;
+    --far: #bddac5; --peak: #76b4ac; --ridge: #408989; --hill: #226960;
+    --wood: #154f4b; --near: #0b3c3b; --lake: #94d0bf;
+}
+.lilac {
+    --wash: #f3f1fb; --tint: #edeafb; --label: #453971; --accent: #605396;
+    --title: #272947; --edge: #cec8e9; --sky: url(#dusk); --sun: #ffaf82;
+    --far: #ccc8dd; --peak: #8d9dd0; --ridge: #707fbc; --hill: #505d9d;
+    --wood: #3b487f; --near: #2d376a; --lake: #b9c2e7;
+}
+.gold {
+    --wash: #fff6e6; --tint: #fbebd7; --label: #714224; --accent: #92512f;
+    --title: #513426; --edge: #e6c293; --sky: url(#amber); --sun: #ffab57;
+    --far: #ebc79b; --peak: #d49f74; --ridge: #b0705b; --hill: #814d49;
+    --wood: #603e42; --near: #483038; --lake: #f1c396;
+}
+.hero, .dialog-head, .empty > div {
+    position: relative; background: var(--wash); color: var(--title); overflow: hidden;
+}
+.scenery {
+    position: absolute; inset: 0; height: 100%; width: 100%; pointer-events: none;
+}
+
+.btn {
+    border-radius:12px; background:white; color:var(--body); border:1px solid #d6e2da;
+    padding:8px 17px; min-height:44px; gap:9px; font-weight:600; font-size:16px;
+}
+.btn.primary {background:var(--dark);color:white;border-color:var(--dark);}
+.btn.link {background:transparent;border:none;color:var(--green);padding:6px;min-height:32px;}
+.btn.danger {color:var(--red); border-color:#e9d4d1;}
+.btn.failed {background:#feeae8;color:var(--red);border-color:#f1bfbd;}
+.btn:enabled:hover,.tool:enabled:hover {box-shadow:0 2px 10px #132b2720;background:#eff7f2;color:var(--green);}
+.btn.danger:enabled:hover {color:#a6242d;background:#ffeeed;}
+.btn.primary:enabled:hover {color:white;background:var(--green);}
+.btn:disabled {opacity:.56;cursor:default;}
+.tool {width:40px;height:40px;min-height:0;flex:none;padding:0;}
+.pill {display:inline-flex;gap:7px;font-weight:600;border-radius:11px;color:var(--green);background:#e5f4eb;font-size:14px;padding:6px 12px;}
+.pill.bad {color:#b94140;background:#fff0ec;}
+.pill .icon {width:17px;height:17px;}
+input {color:inherit;font:inherit;border:1px solid #ccdbd2;background:white;border-radius:10px;min-width:0;padding:8px 12px;}
+input:focus {outline:2px solid var(--green);outline-offset:-1px;}
+input[aria-invalid=true] {outline-color:var(--red);}
+#input-page[aria-busy=true] {pointer-events:none;}
+.task-icon {display:grid;place-items:center;flex:none;border-radius:13px;background:#e3f3eb;color:var(--green);}
+.task-icon.clock {color:#605396;background:#eeeafb;}
+.task-icon.calendar {color:#92512f;background:#fff1de;}
+.task-icon.missed {color:var(--red);background:#fff0ee;}
+/* The modal is in the browser's top layer, centered on the entire viewport. */
+dialog {
+    width: min(500px,100vw - 32px); height: min(464px,100dvh - 32px);
+    padding: 0; margin: auto; border: none; color: var(--ink);
+    border-radius: 23px; box-shadow: 0 18px 44px #0c272740;
+    background: white; position: fixed; inset: 0;
+}
+dialog[open] {display: grid; grid-template-rows: auto minmax(0,1fr) auto;}
+dialog::backdrop {background: rgb(12 39 39 / .48);}
+.dialog-head {padding: 25px 27px; min-height: 114px;}
+.dialog-head h2, .dialog-head p {position: relative;}
+.dialog-head h2 {font: 30px/1.2 Georgia,serif; letter-spacing: -.95px;}
+.dialog-head p {font-weight: 600; color: var(--dark); margin-top: 9px;}
+.dialog-head button {
+    position: absolute; top: 14px; right: 15px; height: 31px; width: 31px;
+    background: white; border-radius: 50%;
+}
+.dialog-head button:hover {background: var(--tint);}
+.change-list {overflow: auto; overscroll-behavior: contain; margin: 0 26px; padding-block: 7px; scrollbar-width: thin;}
+.change-list:focus-visible {outline-offset: -2px;}
+.change {display: flex; gap: 15px; align-items: center; min-height: 73px;}
+.change .task-icon {width: 42px; height: 42px;}
+.change .task-icon .icon {width: 22px; height: 22px;}
+.change > div {flex: 1; min-width: 0; padding: 12px 0;}
+.change + .change > div {border-top: 1px solid var(--line);}
+.change strong {display: block; font-size: 17px; letter-spacing: -.13px;}
+.change div span {font-size: 15.5px; color: var(--muted); display: block; margin-top: 4px;}
+.change div .icon {width: 17px; margin: 0 11px; vertical-align: middle;}
+.change b {color: var(--green);}
+footer {margin-inline: 26px; border-top: 1px solid var(--line); padding: 14px 0 24px;}
+footer p {text-align: center; font-size: 15px; color: var(--muted); margin: 0 0 17px;}
+footer > div {display: grid; grid-template-columns: 1fr 1.24fr; gap: 12px;}
+footer .btn {min-height: 46px; border-radius: 12px; padding: 8px 10px; font-size: 16px;}
+footer .btn:disabled, .dialog-head button:disabled {opacity: .55;}
+.busy {height: 100%; display: grid; justify-items: center; align-content: center; text-align: center; gap: 14px;}
+.busy .icon {color: var(--green); width: 32px; height: 32px; animation: spin 1s linear infinite;}
+@keyframes spin {to {transform: rotate(360deg);}}
+
+.toast {
+    position:fixed; z-index:5; bottom:24px; left:50%; transform:translateX(-50%);
+    background:var(--ink); color:white; padding:10px 12px 10px 20px; border-radius:14px;
+    box-shadow:0 7px 22px #102b2630; max-width:min(540px,92vw); font-weight:600;
+}
+.toast.warning {background:#8e3336;}
+.toast .btn {color:white;border:none;background:none;min-height:28px;}
+.toast .btn.link {color:#bcefd4;}
+.toast .tool,.pop-title .tool {width:30px;height:30px;}
+.dialog-head h2,.dialog-head p {max-width:66%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.dialog-head button {border:none;min-height:0;}
+.modal-body {min-height:0;padding:18px 26px;display:flex;flex-direction:column;gap:14px;overflow:auto;}
+.modal-actions {padding:0 26px 24px;}
+.modal-actions > .btn {min-width:132px;min-height:46px;}
+.modal-actions > .danger {flex:1;}
+.modal-actions > .danger + .btn {flex:1.24;}
+.file-info {gap:8px;flex-wrap:wrap;}
+.file-info strong {min-width:85px;flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
+.modal-body pre,.no-text {
+    flex:1;min-height:80px;border:1px solid #dfe7df;background:#f8faf8;white-space:pre-wrap;
+    overflow:auto;overflow-wrap:anywhere;color:var(--body);font:15px/1.65 "Segoe UI",sans-serif;
+    padding:14px 17px;border-radius:13px;margin:0;scrollbar-width:thin;
+}
+.no-text {display:grid;place-content:center;justify-items:center;gap:10px;}
+.note {color:var(--muted);font-size:15px;line-height:1.48;}
+.popover[open] {
+    display:block;position:fixed;margin:0;inset:auto;width:min(340px,100vw - 24px);height:auto;
+    max-height:calc(100dvh - 24px);padding:14px 19px 19px;
+    border-radius:18px;border:1px solid var(--line);box-shadow:0 7px 24px #102b2630;
+}
+.popover::backdrop {background:transparent;}
+.pop-title {margin-bottom:10px;font-size:18px;}
+.pop-title strong {font-weight:700;}
+.pop-title .btn {border:0;}
+.drop {display:flex;align-items:center;gap:14px;border-radius:12px;background:#f2f7f3;padding:14px 16px;margin:9px 0 12px;}
+.drop .icon {width:24px;height:24px;color:var(--green);}
+.drop p {font-size:14px;color:var(--muted);margin-top:3px;}
+.upload > .btn {width:100%;}
+.upload .danger {margin-top:10px;}
+@container (max-width:700px) {
+    header {gap:16px;margin-bottom:22px;}
+    h1 {font-size:30px;}
+    h2 {font-size:22px;}
+    .actions {gap:8px;}
+}
+@media(max-width:540px),(max-height:520px) {
+    .dialog-head {min-height:78px;padding:14px 17px;}
+    .dialog-head h2 {font-size:23px;}
+    .dialog-head p {font-size:14px;margin-top:4px;}
+    .modal-actions {padding:0 14px 14px;gap:7px;}
+    .modal-actions .btn {min-width:0;font-size:14px;padding:7px 12px;}
+    .modal-body {padding:12px 15px;gap:9px;}
+    footer {margin:0 14px;padding:9px 0 14px;}
+    footer .btn {font-size:14px;}
+}
