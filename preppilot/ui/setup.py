@@ -66,7 +66,9 @@ class SetupDraft:
     source_dirty: bool = False
     synced_datesheet: SourceText | None = None
     synced_exam_links: dict[str, ExtractedExam] = field(default_factory=dict)
+    synced_exam_rows: tuple[ExtractedExam, ...] = ()
     datesheet_issue: str = ""
+    datesheet_needs_review: bool = False
     extraction_sources: tuple | None = None
     exam_rows: tuple[ExtractedExam, ...] = ()
     confirmed_matches: dict[str, ExtractedExam] = field(default_factory=dict)
@@ -271,6 +273,7 @@ def current_draft(work=None):
         selected = next(iter(draft.files.get("datesheet", ())), None)
         if not source or not selected or (selected.name, selected.text) != (source.name, source.text):
             draft.datesheet_issue = ""
+            draft.datesheet_needs_review = False
             draft.exam_rows = ()
             draft.confirmed_matches.clear()
             draft.manual_exams.clear()
@@ -283,9 +286,16 @@ def current_draft(work=None):
         draft.confirmed_matches = work.exam_links.copy()
         draft.synced_datesheet = source
         draft.synced_exam_links = work.exam_links
-    elif work and work.exam_links != draft.synced_exam_links:
-        draft.confirmed_matches = work.exam_links.copy()
+        draft.synced_exam_rows = work.datesheet_rows
+    elif work and (work.exam_links != draft.synced_exam_links or work.datesheet_rows != draft.synced_exam_rows):
+        selected = next(iter(draft.files.get("datesheet", ())), None)
+        source = work.datesheet
+        if source and selected and (selected.name, selected.text) == (source.name, source.text):
+            draft.exam_rows = work.datesheet_rows
+            draft.confirmed_matches = work.exam_links.copy()
+            draft.manual_exams.clear()
         draft.synced_exam_links = work.exam_links
+        draft.synced_exam_rows = work.datesheet_rows
     if work:
         draft.saved_availability = work.usual_hours, dict(work.overrides)
     return draft
@@ -359,7 +369,7 @@ def extract_setup(draft):
     if not all(reading and reading.extracted and not reading.issue and reading.sources == sources
                for _, reading, sources in readings):
         return
-    if not draft.exam_rows and draft.datesheet_issue:
+    if draft.datesheet_needs_review or (not draft.exam_rows and draft.datesheet_issue):
         return
     names = tuple(draft.names.values())
     exams = dict.fromkeys(names, (None, None))

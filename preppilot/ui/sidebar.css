@@ -26,12 +26,12 @@
 }
 
 #stSidebar [data-testid="stSidebarContent"] {
-    padding-inline: .875rem;
+    padding-inline: var(--pp-edge-padding);
     scrollbar-gutter: auto;
 }
 
 #stSidebar [data-testid="stSidebarUserContent"] {
-    padding: 1.125rem 0 .875rem;
+    padding: 1.125rem 0 var(--pp-edge-padding);
 }
 
 #stSidebar .st-key-sidebar_navigation {

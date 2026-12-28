@@ -1,3 +1,4 @@
+:root {--pp-edge-padding:.875rem;}
 .stMainBlockContainer {max-width:1320px; padding:1.5rem 2rem 3rem;}
 [data-testid="stHeader"] {background:transparent;}
 .stMainBlockContainer > [data-testid="stVerticalBlock"] {gap:.8rem;}

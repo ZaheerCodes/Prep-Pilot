@@ -1,6 +1,7 @@
 """Match datesheet entries to registered course names."""
 from collections import Counter
 from dataclasses import dataclass
+from datetime import date, time
 import re
 from unicodedata import normalize
 
@@ -9,6 +10,21 @@ from preppilot.agents.reader import ExtractedExam
 
 def name_parts(name: str) -> tuple[str, ...]:
     return tuple(re.findall(r"(?:[^\W_]|[+#&])+", normalize("NFKC", name).casefold()))
+
+
+def latest_exams(exams: tuple[ExtractedExam, ...]) -> tuple[ExtractedExam, ...]:
+    """Keep a single sitting per normalized label if extraction returns duplicates."""
+    def date_and_time(exam):
+        start = exam.exam_time
+        return (exam.exam_date or date.min, start is not None, start.replace(tzinfo=None) if start else time.min)
+
+    latest = {}
+    for exam in exams:
+        key = name_parts(exam.name) or (exam.name.casefold(),)
+        previous = latest.get(key)
+        if previous is None or date_and_time(exam) > date_and_time(previous):
+            latest[key] = exam
+    return tuple(latest.values())
 
 
 @dataclass

@@ -6,8 +6,8 @@ import streamlit as st
 
 WORKSPACE_PAGES = (
     ("Schedule", "schedule"),
-    ("Datesheet", "datesheet"),
     ("Courses", "materials"),
+    ("Datesheet", "datesheet"),
     ("Study Hours", "hours"),
 )
 TOOL_PAGES = (

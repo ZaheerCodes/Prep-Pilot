@@ -34,6 +34,31 @@
     scrollbar-gutter: stable;
 }
 
+[data-testid="stDialog"]:has(.st-key-datesheet_preview_text) {
+    align-items: safe center;
+    padding-block: 1rem;
+}
+
 .st-key-datesheet_preview_text .pp-preview {
     font-size: .875rem;
 }
+.stMainBlockContainer:has(.st-key-panel_datesheet_exams) {
+    display: flex;
+    flex-direction: column;
+    min-height: 98dvh;
+    padding-bottom: var(--pp-edge-padding);
+}
+
+.stMainBlockContainer:has(.st-key-panel_datesheet_exams) > [data-testid="stVerticalBlock"],
+.stMainBlockContainer [data-testid="stVerticalBlock"] > :has(.st-key-panel_datesheet_exams),
+.stMainBlockContainer :has(> .st-key-panel_datesheet_exams),
+.stMainBlockContainer .st-key-panel_datesheet_exams {
+    flex: 1 0 auto;
+}
+
+.stMainBlockContainer [data-testid="stVerticalBlock"] > :has(.st-key-panel_datesheet_exams),
+.stMainBlockContainer :has(> .st-key-panel_datesheet_exams) {
+    display: flex;
+    flex-direction: column;
+}
+
