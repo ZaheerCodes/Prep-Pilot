@@ -1,11 +1,7 @@
 """The datesheet source controls and automatically saved exam details."""
 from datetime import date, time
-from functools import partial
-from html import escape
 import re
 
-import pandas as pd
-import pyarrow as pa
 import streamlit as st
 
 from preppilot.agents.priority import rank_topics
@@ -13,7 +9,8 @@ from preppilot.agents.reader import DatesheetTranscript, read_datesheet_rows
 from preppilot.models import RankingRequest
 from preppilot.services.documents import SourceText
 from preppilot.services.gemini import Gemini
-from preppilot.ui.layout import badge, describe_error, navigate, panel_empty, table
+from preppilot.ui.input_board import InputBoard, file_details, input_component, queue_files
+from preppilot.ui.layout import describe_error, navigate
 from preppilot.ui.setup import extract_setup
 from preppilot.workflow.course_inputs import save_course_entries
 from preppilot.workflow.exam_matching import latest_exams, match_exams
@@ -21,33 +18,7 @@ from preppilot.workflow.exam_matching import latest_exams, match_exams
 DATE_TYPES = ("pdf", "jpg", "jpeg", "png")
 
 
-@st.dialog("Datesheet preview")
-def datesheet_preview(item, draft, reject):
-    issue = draft.datesheet_issue
-    st.subheader(item.name, anchor=False)
-    if item.error:
-        badge("Unreadable", "red")
-    elif issue:
-        badge("Extraction needs attention", "red")
-    else:
-        badge("Text ready", "green")
-
-    with st.container(height=240, border=True, key="datesheet_preview_text"):
-        if message := item.error or issue:
-            st.caption(message)
-        if item.text:
-            st.html(f'<pre class="pp-preview">{escape(item.text)}</pre>')
-        elif not message:
-            st.caption("No readable text.")
-    if reject and (item.error or issue):
-        with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
-            if st.button("Reject", key="datesheet_preview_reject"):
-                reject()
-            if st.button("Approve", key="datesheet_preview_approve", type="primary", disabled=not item.text,
-                         help="Send the previewed text to Gemini for exam extraction."):
-                with st.spinner("Reading exam details…"):
-                    read_exam_details(draft, item, confirmed_text=True)
-                st.rerun()
+_sheet = input_component("datesheet", "calendar")
 
 
 def updated_exams(work, edits, sources, earliest):
@@ -196,85 +167,60 @@ def stage_datesheet(plans, key, work, approved, revision, draft, earliest, sourc
         draft.datesheet_issue = describe_error(error)
 
 
-def exam_matches(draft, names, prefix, *, provisional, existing=()):
+def exam_options(draft, names, existing):
     result = match_exams(names, draft.exam_rows, draft.confirmed_matches)
-    missing = [name for name in names
-               if name not in result.linked and name not in draft.manual_exams and name not in existing]
-    if not missing:
-        return
-    st.caption("Match datesheet entries to your courses.")
-    for name in missing:
-        if not result.unmatched:
-            break
-        suggested = result.suggestions.get(name)
-        choices = [None, *result.unmatched]
-
-        def label(exam):
-            if exam is None:
-                return "Choose an exam"
-            when = exam.exam_date.strftime("%d %b %Y") if exam.exam_date else "Unknown date"
-            start = exam.exam_time.strftime("%H:%M") if exam.exam_time else "Unknown time"
-            return f"{exam.name} / {when} / {start}" + (" (suggested)" if exam == suggested else "")
-
-        exam = st.selectbox(f"Exam for {name}", choices, format_func=label,
-                            key=f"{prefix}:match:{name}")
-        if exam:
-            draft.confirmed_matches[name] = exam
-            if provisional:
-                draft.source_dirty = True
-            st.rerun()
+    if not result.unmatched:
+        return []
+    return [
+        {"course": name, "choices": [
+            {"name": exam.name, "day": exam.exam_date.isoformat() if exam.exam_date else None,
+             "time": exam.exam_time.strftime("%H:%M") if exam.exam_time else "",
+             "suggested": exam == result.suggestions.get(name)}
+            for exam in result.unmatched
+        ]}
+        for name in names
+        if name not in result.linked and name not in draft.manual_exams and name not in existing
+    ]
 
 
-def exam_table(exams, editor_key, *, recorded, earliest, allow_incomplete):
-    if not exams:
-        panel_empty("pp-datesheet-art", "No exam details",
-                    "Select a datesheet to fill in your exam dates and start times.")
-        return {}, set()
-    if recorded:
-        table(("Course", "Exam date", "Start time"), [
-            (name, day.strftime("%d %B %Y") if day else "Unknown", start.strftime("%H:%M") if start else "Unknown")
-            for name, (day, start) in exams.items()
-        ])
-        return {}, set()
-    frame = pd.DataFrame({
-        "Course": list(exams),
-        "Exam date": pd.array([day for day, _ in exams.values()], dtype=pd.ArrowDtype(pa.date32())),
-        "Start time": pd.array([start.strftime("%H:%M") if start else None for _, start in exams.values()],
-                               dtype="string"),
-    })
-    edited = st.data_editor(
-        frame, key=editor_key, hide_index=True, disabled=["Course"],
-        column_config={
-            "Exam date": st.column_config.DateColumn(format="DD MMMM YYYY"),
-            "Start time": st.column_config.TextColumn(help="Use 24-hour HH:MM format. Leave unknown times blank."),
-        },
-    )
-    if edited.equals(frame):
-        return {}, set()
-    updates = {}
-    removed = set()
-    for name, day, start in edited.itertuples(index=False, name=None):
-        previous_day, _ = exams[name]
-        day = None if pd.isna(day) else pd.Timestamp(day).date()
-        if day != previous_day and day is not None and day < earliest:
-            removed.add(name)
-            continue
-        if day != previous_day and day is None and not allow_incomplete:
+def exam_edit(event, exams, earliest, allow_incomplete):
+    """Change only the submitted field. A past date drops the attached exam."""
+    name = event["name"]
+    if name not in exams:
+        raise ValueError("The exam list changed. Choose an exam again.")
+    day, start = exams[name]
+    value = event["value"].strip()
+    if event["action"] == "date":
+        day = date.fromisoformat(value) if value else None
+        if day and day < earliest:
+            return {}, {name}
+        if not day and not allow_incomplete:
             raise ValueError(f"Enter an exam date on or after {earliest:%d %B %Y} for {name}.")
-        start = start.strip() if pd.notna(start) else ""
-        invalid_time = bool(start and not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", start))
-        start_time = time.fromisoformat("00:00" if invalid_time else start) if start else None
-        if invalid_time or (day, start_time) != exams[name]:
-            updates[name] = (day, start_time)
-    return updates, removed
+    else:
+        if value and not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value):
+            value = "00:00"
+        start = time.fromisoformat(value) if value else None
+    return {name: (day, start)}, set()
 
 
-def datesheet_view(plans, key, work, approved, revision, draft, *, recorded=False):
-    locked = recorded or bool(work and work.practice)
+def datesheet_view(plans, key, work, approved, revision, draft, *, recorded=False, baseline=None):
+    board = InputBoard("datesheet", plans, key, work, approved, revision, baseline, recorded)
+    action = board.event.get("action")
     rebuilding = bool(work and not approved and work.pending_exams is not None)
     earliest = max(draft.day, date.today()) if rebuilding else draft.day
-    if not locked:
-        process_selection(draft, work)
+    if not board.locked:
+        if action in ("clear", "reject"):
+            reset_datesheet(plans, key, work, approved, revision, draft)
+        if action == "upload":
+            try:
+                queue_files(draft, "datesheet", board.event["files"], DATE_TYPES)
+                process_selection(draft, work)
+            except ValueError as error:
+                board.error(describe_error(error))
+        if action == "approve":
+            item = next(iter(draft.files.get("datesheet", ())), None)
+            if item and item.text:
+                read_exam_details(draft, item, confirmed_text=True)
         if work is None:
             extract_setup(draft)
 
@@ -291,7 +237,7 @@ def datesheet_view(plans, key, work, approved, revision, draft, *, recorded=Fals
         or (draft.exam_rows and (provisional or replacing
                                  or any(not work.exam_details.get(name, (None, None))[0] for name in names)))
     ))
-    if working_match and work and not draft.datesheet_needs_review:
+    if working_match and work and not board.locked and not draft.datesheet_needs_review:
         stage_datesheet(plans, key, work, approved, revision, draft, earliest, source)
 
     exams = {name: details for name, details in work.exam_details.items() if details != (None, None)} if work else {}
@@ -303,40 +249,27 @@ def datesheet_view(plans, key, work, approved, revision, draft, *, recorded=Fals
         exams = {exam.name: (exam.exam_date, exam.exam_time) for exam in draft.exam_rows}
     has_exam_details = any(day is not None or start is not None for day, start in exams.values())
     can_clear = bool(approved or selected or has_exam_details)
-    prefix = f"datesheet:{key}"
-    clear_datesheet = partial(reset_datesheet, plans, key, work, approved, revision, draft)
-    with st.container(border=True, key="panel_datesheet_exams"):
-        title, actions = st.columns([1, 2], vertical_alignment="center")
-        title.subheader("Exams Datesheet", anchor=False)
-        with actions, st.container(horizontal=True, horizontal_alignment="right",
-                                   vertical_alignment="center", gap="small"):
-            if not locked:
-                with st.popover("Select Datesheet", icon=":material/upload_file:"):
-                    picker = f"{prefix}:upload:{draft.picker_versions.get('datesheet', 0)}"
-                    st.file_uploader("Datesheet", type=DATE_TYPES, key=picker, label_visibility="collapsed",
-                                     on_change=draft.collect, args=("datesheet", picker))
-            preview_key = "datesheet_preview_failed" if selected and (selected.error or draft.datesheet_issue) else "datesheet_preview"
-            with st.container(key=preview_key, width="content"):
-                if st.button("Preview", icon=":material/visibility:", key="datesheet_preview_button",
-                             disabled=selected is None):
-                    datesheet_preview(selected, draft, clear_datesheet if not locked else None)
-            if not locked:
-                with st.container(key="datesheet_clear_action", width="content"):
-                    clear = st.button("Clear datesheet", icon=":material/delete_outline:", key="datesheet_clear",
-                                      help="Clear the datesheet, exam details, and the active schedule",
-                                      disabled=not can_clear)
-                if clear:
-                    clear_datesheet()
-        if working_match and names:
-            existing = {name for name, (day, _) in work.exam_details.items() if day} if (
-                work and source == work.datesheet
-            ) else ()
-            exam_matches(draft, names, prefix, provisional=provisional, existing=existing)
+    existing = {name for name, (day, _) in work.exam_details.items() if day} if (
+        work and source == work.datesheet
+    ) else set()
+    options = exam_options(draft, names, existing) if working_match and not board.locked else []
+    if action == "match":
+        name = board.event["name"]
+        if any(option["course"] == name for option in options):
+            choice = next((exam for exam in match_exams(names, draft.exam_rows, draft.confirmed_matches).unmatched
+                           if exam.name == board.event["exam"]), None)
+            if choice:
+                draft.confirmed_matches[name] = choice
+                if provisional:
+                    draft.source_dirty = True
+                st.rerun()
+        board.error("The datesheet changed. Choose the exam again.")
+
+    if action in ("date", "time"):
         try:
-            updates, removed = exam_table(
-                exams, f"{prefix}:exams:{revision}:{draft.exams_revision}",
-                recorded=recorded, earliest=max(earliest, date.today()),
-                allow_incomplete=working_match or provisional or rebuilding or bool(work and work.pending_courses is not None),
+            updates, removed = exam_edit(
+                board.event, exams, max(earliest, date.today()),
+                working_match or provisional or rebuilding or bool(work and work.pending_courses is not None),
             )
             if updates or removed:
                 if raw_entries:
@@ -366,4 +299,13 @@ def datesheet_view(plans, key, work, approved, revision, draft, *, recorded=Fals
                 draft.exams_revision += 1
                 st.rerun()
         except ValueError as error:
-            st.error(describe_error(error))
+            board.error(describe_error(error))
+
+    ordered = sorted(exams.items(), key=lambda pair: (pair[1][0] is None, pair[1][0],
+                                                      pair[1][1] is None, pair[1][1], pair[0]))
+    items = [{"name": name, "day": day.isoformat() if day else None,
+              "time": start.strftime("%H:%M") if start else "", "palette": i % 3}
+             for i, (name, (day, start)) in enumerate(ordered)]
+    board.render(_sheet, exams=items, matches=options, extensions=list(DATE_TYPES),
+                 today=(draft.day if recorded else date.today()).isoformat(),
+                 canClear=can_clear, file=file_details(selected), issue=draft.datesheet_issue)

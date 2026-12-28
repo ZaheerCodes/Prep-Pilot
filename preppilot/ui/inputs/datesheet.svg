@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <g id="balloon">
+      <path d="M-7 29-4 40M-3 29-2 40M3 29 2 40M7 29 4 40" fill="none" stroke="#875448"/>
+      <rect x="-5" y="39" width="10" height="7" rx="2" fill="#73493b"/>
+      <path fill="var(--fabric,#c3563c)" d="M0-30C-22-30-34-13-24 6S-9 24-7 30H7C9 24 14 24 24 6S22-30 0-30"/>
+      <path fill="#ffefbe" d="M0-30C-34-29-9 19-5 30H5C9 19 34-29 0-30"/>
+      <path fill="var(--stripe,#f48547)" d="M0-30C-13-30-5 17-2 30H2C5 17 13-30 0-30"/>
+    </g>
+    <clipPath id="date-globe"><circle cx="190" cy="159" r="129"/></clipPath>
+    <g id="date-empty">
+      <g clip-path="url(#date-globe)">
+        <rect width="380" height="300" fill="#b5dbcf"/>
+        <use href="#landscape" transform="translate(-308 32) scale(.715)"/>
+      </g>
+      <ellipse cx="192" cy="295" rx="156" ry="11" fill="#e6f0e8"/>
+      <g transform="translate(181 213) rotate(-7)">
+        <rect x="-102" y="-71" width="213" height="157" rx="23" fill="#104f48"/>
+        <rect x="-106" y="-81" width="213" height="157" rx="21" fill="#208b72"/>
+        <rect x="-106" y="-38" width="213" height="112" rx="18" fill="#bee1cf"/>
+        <rect x="-106" y="-44" width="213" height="109" rx="16" fill="#fffdf5"/>
+        <path stroke="#c0d8d4" stroke-width="10" stroke-linecap="round" d="M-72-91v32M0-91v32M72-91v32"/>
+        <path d="M-83-18H96M-83 11H96M-83 40H96" stroke="#b4d7c4" stroke-width="17" stroke-dasharray="21 16"/>
+        <rect x="-10" y="2.5" width="21" height="17" fill="#f79356"/>
+        <path d="m-5 11 4 4 6-8" stroke="white" fill="none" stroke-width="2"/>
+      </g>
+      <g transform="translate(287 240)">
+        <circle r="55" fill="#fffdf8"/>
+        <circle r="47" fill="#ffe3a4" stroke="#f1a55d" stroke-width="4"/>
+        <circle r="40" fill="none" stroke="#ab6034" stroke-width="4" stroke-dasharray="1.5 19.45"/>
+        <path d="M0-25V0L19 13" fill="none" stroke="#162f30" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <path d="M18 106C72 117 51 18 114 52S121 103 103 79Q88 58 214 59" fill="none" stroke="#126b59" stroke-width="2" stroke-dasharray="3 7"/>
+      <path d="M203 54 310 19 242 75ZM252 80 310 19 285 113Z" fill="white"/>
+      <path d="M242 75 310 19 245 110Z" fill="#82b5b4"/>
+      <path d="M310 19 285 113 279 107Z" fill="#cce4e8"/>
+      <use href="#stars" color="#f7ba5e" transform="translate(114 121) scale(2.2)"/>
+    </g>
+  </defs>
+</svg>

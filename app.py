@@ -21,8 +21,6 @@ st.set_page_config(page_title="PrepPilot", page_icon=":material/flight_takeoff:"
                    layout="wide", initial_sidebar_state="locked")
 st.html(ROOT / "preppilot/ui/styles.css")
 st.html(ROOT / "preppilot/ui/schedule.css")
-st.html(ROOT / "preppilot/ui/datesheet.css")
-
 
 store = Store(Path(os.getenv("PREPPILOT_DB", ROOT / "data/preppilot.sqlite")))
 plans = Plans(store)
@@ -64,7 +62,7 @@ approved = next((row for row in versions if row.status == "approved"), None)
 baseline = approved.proposal.workspace_inputs(initial) if approved else initial
 revision, staged = 0, baseline
 sidebar()
-input_screen = state.page in ("Courses",)
+input_screen = state.page in ("Courses", "Datesheet")
 if state.page != "Schedule" and not input_screen:
     heading(state.page, *pages[state.page])
 if key and not recorded:
@@ -97,7 +95,7 @@ if state.page == "Schedule":
         else:
             schedule_view(plans, key, baseline, staged, approved, revision, versions, setup)
 elif state.page == "Datesheet":
-    datesheet_view(plans, key, staged, approved, revision, setup, recorded=recorded)
+    datesheet_view(plans, key, staged, approved, revision, setup, recorded=recorded, baseline=baseline)
 elif state.page == "Courses":
     courses_view(plans, key, staged, approved, revision, setup, recorded=recorded, baseline=baseline)
 elif state.page == "Study Hours":

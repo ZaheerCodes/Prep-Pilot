@@ -1,64 +1,101 @@
-.pp-datesheet-art {
-    background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20148%20120%22%3E%3Cellipse%20cx%3D%2274%22%20cy%3D%2263%22%20rx%3D%2256%22%20ry%3D%2252%22%20fill%3D%22%23eaf1ff%22/%3E%3Cpath%20d%3D%22M20%2083h12m-6-6v12m90-43h12m-6-6v12%22%20fill%3D%22none%22%20stroke%3D%22%237a9ad9%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22/%3E%3Crect%20x%3D%2250%22%20y%3D%2230%22%20width%3D%2255%22%20height%3D%2270%22%20rx%3D%229%22%20fill%3D%22%23d4e2fc%22/%3E%3Cpath%20d%3D%22M51%2023h27l20%2020v41a8%208%200%200%201-8%208H51a8%208%200%200%201-8-8V31a8%208%200%200%201%208-8Z%22%20fill%3D%22white%22%20stroke%3D%22%232458c5%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M78%2024v15a4%204%200%200%200%204%204h15%22%20fill%3D%22none%22%20stroke%3D%22%232458c5%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M55%2051h11m-11%2010h29M55%2071h29M55%2081h21%22%20fill%3D%22none%22%20stroke%3D%22%23a4bde9%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E") center / contain no-repeat;
+header .btn {min-height:46px;}
+header .primary {min-width:190px;}
+header [data-action=preview] {min-width:128px;}
+header .tool {width:48px;}
+.small-balloon {--fabric:#357970;--stripe:#57a794;}
+.exam-fields {display:flex;gap:13px;flex-wrap:wrap;}
+.exam-fields > * {
+    border-radius:12px;font-size:17px;gap:10px;color:var(--ink);display:inline-flex;font-weight:600;align-items:center;
 }
-
-.st-key-datesheet_preview_failed button:not(:disabled) {
-    color: #94252e;
-    border-color: #e2abb1;
-    background: #fcecee;
+.exam-fields .btn {min-height:48px;justify-content:flex-start;padding:9px 13px;}
+.exam-fields .icon {color:var(--label);}
+.exam-fields .btn::after,.match .btn::after {
+    content:"";width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+    transform:translate(-2px,-2px) rotate(45deg);margin-left:auto;flex:none;
 }
-
-.st-key-datesheet_preview_failed button:not(:disabled):hover {
-    color: #811d30;
-    border-color: #b8505e;
-    background: #f9dfe3;
+.hero .exam-fields .btn:first-child {min-width:275px;}
+.hero .exam-fields .btn:last-child {min-width:134px;}
+.exam-fields > span {gap:10px;margin-right:18px;}
+.tickets {display:grid;gap:30px;}
+.ticket {
+    display:grid;grid-template-columns:18% minmax(0,1fr) 22%;position:relative;align-items:center;
+    border-radius:21px;background:var(--tint);color:var(--label);min-height:165px;overflow:hidden;
 }
-
-.st-key-datesheet_clear_action button p {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+.ticket::before,.ticket::after {
+    content:"";border-radius:50%;background:var(--paper);position:absolute;
+    left:18%;width:17px;height:17px;transform:translate(-50%,-50%);top:0;
 }
-
-.st-key-datesheet_clear_action button {
-    padding-inline: .65rem;
+.ticket::after {top:100%;}
+.stub {
+    display:grid;justify-items:center;align-content:center;align-self:stretch;
+    margin-block:16px;border-right:1px dashed color-mix(in srgb,var(--label) 19%,var(--edge));
 }
-
-[data-testid="stDialog"] .st-key-datesheet_preview_text {
-    background: #f2f5fa;
-    border-color: #d8e1ee;
-    border-radius: .625rem;
-    scrollbar-gutter: stable;
+.stub span,.details > span {font-size:14px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;}
+.stub strong {font-size:40px;font-weight:700;letter-spacing:-1px;}
+.details {padding:19px 0 21px clamp(15px,2.45cqw,28px);}
+.details > span {font-size:12.5px;letter-spacing:1.13px;color:var(--accent);}
+.details h3,.match h3,.single h3 {font-size:clamp(20px,2.32cqw,26px);letter-spacing:-.58px;color:inherit;margin:9px 0 19px;}
+.ticket .stamp {width:min(95px,90%);justify-self:center;color:var(--accent);}
+.ticket .exam-fields {display:grid;grid-template-columns:minmax(0,1.64fr) minmax(0,1fr);gap:10px;}
+.ticket .exam-fields > * {color:inherit;border:none;min-height:39px;border-radius:10px;font-size:15.5px;gap:9px;margin:0;}
+.ticket .exam-fields .btn {padding:6px 12px;}
+.ticket .exam-fields .icon {width:18px;height:18px;}
+.exam-day {background:var(--tint);color:var(--label);font-weight:700;gap:2px;}
+.exam-day span {display:flex;gap:3px;}
+.exam-day i,.month-foot i {display:block;height:5px;width:5px;border-radius:50%;background:var(--accent);}
+.month-foot i {height:16px;width:16px;margin-left:-4px;border:1px solid white;}
+.month-foot i:last-child {margin-right:13px;}
+.month-foot .gold {--accent:#d28645;}
+.month-foot .lilac {--accent:#8675c2;}
+.match,.single {padding:18px 21px;border:1px solid #e6d9bc;border-radius:21px;background:#fffefb;}
+.match .row > span {display:grid;place-items:center;color:#605396;background:#eeeafb;width:44px;height:44px;flex:none;border-radius:13px;}
+.match h3 {font-size:20px;margin:0;}
+.match p {margin:7px 0 13px;color:var(--body);}
+.match .btn {width:100%;color:var(--muted);}
+.single {background:white;border-color:var(--line);text-align:center;padding-block:45px;}
+.single h3 {margin:10px 0;font-size:21px;}
+.single .icon {color:var(--green);width:32px;height:32px;}
+.no-exams {
+    display:grid;justify-items:center;align-content:center;text-align:center;min-height:calc(100dvh - 160px);
+    border-radius:24px;border:1px solid var(--line);background:white;padding:35px 16px 12vh;
 }
-
-[data-testid="stDialog"]:has(.st-key-datesheet_preview_text) {
-    align-items: safe center;
-    padding-block: 1rem;
+.no-exams svg {width:min(380px,85%);max-height:42vh;}
+.no-exams h2 {font:41px Georgia,serif;letter-spacing:-.93px;margin:30px 0 14px;}
+.no-exams p {color:var(--muted);font-size:18px;}
+.popover.choices {width:min(558px,100vw - 24px);padding:10px 14px;}
+.choices > button {
+    display:flex;gap:14px;padding:13px;text-align:left;width:100%;justify-content:flex-start;align-items:center;
+    border-radius:11px;flex-wrap:wrap;
 }
-
-.st-key-datesheet_preview_text .pp-preview {
-    font-size: .875rem;
+.choices > button:hover,.choices > button:has(.pill) {background:#f1f8f3;}
+.choices > button > span {flex:1;min-width:125px;}
+.choices small {display:block;color:var(--muted);font-size:15px;font-weight:400;margin-top:6px;}
+.popover.time-picker {width:min(262px,100vw - 24px);}
+.time-field {border:1px solid var(--green);display:flex;align-items:center;gap:15px;padding:8px 13px;border-radius:12px;background:#f8fbf8;}
+.time-field input {flex:1;background:transparent;font-size:23px;font-weight:600;padding:0;border:0;outline:none;}
+.time-field span {color:var(--muted);font-size:14px;}
+.time-picker .note {margin:10px 0 22px;font-size:14.5px;}
+.time-picker .actions {justify-content:space-between;}
+.time-picker .primary {width:130px;}
+@container (max-width:1100px) {
+    .ticket {grid-template-columns:18% minmax(0,1fr) 16%;}
+    .ticket .exam-fields {gap:7px;}
+    .ticket .exam-fields > * {font-size:14px;gap:6px;}
+    .ticket .exam-fields .btn {padding:6px 9px;}
 }
-.stMainBlockContainer:has(.st-key-panel_datesheet_exams) {
-    display: flex;
-    flex-direction: column;
-    min-height: 98dvh;
-    padding-bottom: var(--pp-edge-padding);
+@container (max-width:950px) {
+    .ticket {grid-template-columns:18% minmax(0,1fr);padding-right:16px;}
+    .ticket .stamp {display:none;}
+    .ticket .exam-fields .btn {font-size:14px;}
+    .stub strong {font-size:32px;}
 }
-
-.stMainBlockContainer:has(.st-key-panel_datesheet_exams) > [data-testid="stVerticalBlock"],
-.stMainBlockContainer [data-testid="stVerticalBlock"] > :has(.st-key-panel_datesheet_exams),
-.stMainBlockContainer :has(> .st-key-panel_datesheet_exams),
-.stMainBlockContainer .st-key-panel_datesheet_exams {
-    flex: 1 0 auto;
+@container (max-width:560px) {
+    header .btn {min-width:0!important;padding:8px 10px;font-size:14px;gap:6px;}
+    .hero .exam-fields .btn {min-width:0!important;font-size:15px;gap:9px;}
+    .ticket .exam-fields {grid-template-columns:100%;gap:8px;}
+    .ticket .exam-fields > span {min-height:25px;}
+    .stub strong {font-size:28px;}
+    .stub span {font-size:12px;}
+    .details h3 {margin-bottom:12px;}
+    .no-exams h2 {font-size:34px;}
 }
-
-.stMainBlockContainer [data-testid="stVerticalBlock"] > :has(.st-key-panel_datesheet_exams),
-.stMainBlockContainer :has(> .st-key-panel_datesheet_exams) {
-    display: flex;
-    flex-direction: column;
-}
-
