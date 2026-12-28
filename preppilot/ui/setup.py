@@ -1,6 +1,6 @@
-"""Per-file local checks and workspace availability."""
+"""Checked uploads and the working setup state."""
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
 from hashlib import sha256
 from html import escape
 from time import perf_counter
@@ -8,12 +8,14 @@ from time import perf_counter
 import streamlit as st
 from pydantic import ValidationError
 
-from preppilot.agents.reader import Transcript
+from preppilot.agents.reader import ExtractedCourse, ExtractedExam, ExtractedTopic, Transcript
+from preppilot.models import RankingRequest
 from preppilot.services.documents import SourceText, read_text
-from preppilot.services.gemini import Gemini
 from preppilot.setup import FILE_TYPES, Document
-from preppilot.ui.layout import badge, describe_error, nav_button
+from preppilot.storage import CourseTopic, Workspace
+from preppilot.ui.layout import badge, describe_error, select_workspace
 from preppilot.workflow.coordinator import Coordinator, PreparedSetup, Step
+from preppilot.workflow.exam_matching import match_exams
 
 
 @dataclass
@@ -26,47 +28,132 @@ class CheckedFile:
 
 
 @dataclass
+class CourseTopics:
+    sources: tuple[SourceText, ...] = ()
+    extracted: tuple[ExtractedTopic, ...] = ()
+    renamed: dict[str, str] = field(default_factory=dict)
+    issue: str = ""
+    warnings: tuple[str, ...] = ()
+    revision: int = 0
+
+    @property
+    def topics(self):
+        return tuple(topic.model_copy(update={"name": self.renamed[topic.name]})
+                     if topic.name in self.renamed else topic for topic in self.extracted)
+
+
+@dataclass
 class SetupDraft:
     day: date = field(default_factory=lambda: date.today())
-    names: dict[int, str] = field(default_factory=lambda: {0: ""})
-    hours: float | None = None
-    overrides: dict[int, tuple[date, float]] = field(default_factory=dict)
+    names: dict[int, str] = field(default_factory=dict)
     files: dict[str, list[CheckedFile]] = field(default_factory=dict)
     queued: dict[str, list[tuple[str, bytes]]] = field(default_factory=dict)
     picker_versions: dict[str, int] = field(default_factory=dict)
-    next_course: int = 1
-    next_day: int = 0
+    next_course: int = 0
+    editing_course: int | None = None
+    name_issue: str = ""
+    course_topics: dict[int, CourseTopics] = field(default_factory=dict)
+    outline_attempts: dict[int | None, CheckedFile] = field(default_factory=dict)
+    course_snapshot: tuple | None = None
+    course_origins: dict[int, str] = field(default_factory=dict)
+    topic_origins: dict[int, dict[str, str]] = field(default_factory=dict)
+    topic_edits: dict[int, dict[str, CourseTopic]] = field(default_factory=dict)
     flow: Coordinator | None = None
     saved_availability: tuple[float, dict[date, float]] | None = None
     exams: dict = field(default_factory=dict)
     exams_confirmed: bool = False
+    exams_revision: int = 0
     source_dirty: bool = False
+    synced_datesheet: SourceText | None = None
+    synced_exam_links: dict[str, ExtractedExam] = field(default_factory=dict)
+    datesheet_issue: str = ""
+    extraction_sources: tuple | None = None
+    exam_rows: tuple[ExtractedExam, ...] = ()
+    confirmed_matches: dict[str, ExtractedExam] = field(default_factory=dict)
+    manual_exams: dict[str, tuple] = field(default_factory=dict)
+    datesheet_warnings: tuple[str, ...] = ()
 
-    def add_course(self):
+    def add_course(self, name):
+        if any(existing.casefold() == name.casefold() for existing in self.names.values()):
+            raise ValueError("A course with this name already exists. Select a new outline on that course to replace it.")
+        course = self.next_course
         self.source_dirty = True
-        self.names[self.next_course] = ""
+        self.names[course] = name
         self.next_course += 1
+        return course
+
+    def edit_course(self, course):
+        self.editing_course = course
+        self.name_issue = ""
 
     def rename_course(self, course, widget):
-        self.source_dirty = True
-        self.names[course] = st.session_state[widget].strip()
+        name = st.session_state[widget].strip()
+        if not name:
+            self.name_issue = "Enter a course name."
+            return
+        if any(i != course and existing.casefold() == name.casefold() for i, existing in self.names.items()):
+            self.name_issue = "Choose a different name for this course."
+            return
+        if name != self.names[course]:
+            self.source_dirty = True
+            old_name = self.names[course]
+            if old_name in self.confirmed_matches:
+                self.confirmed_matches[name] = self.confirmed_matches.pop(old_name)
+            if old_name in self.manual_exams:
+                self.manual_exams[name] = self.manual_exams.pop(old_name)
+            self.names[course] = name
+        self.edit_course(None)
 
-    def add_day(self, start):
-        used = {day for day, _ in self.overrides.values()}
-        day = next(start + timedelta(days=i) for i in range(1, len(used) + 2)
-                   if start + timedelta(days=i) not in used)
-        self.overrides[self.next_day] = (day, 0.0)
-        self.next_day += 1
+    def course_sources(self, course):
+        return tuple(SourceText(name=item.name, role=role, course=None, text=item.text)
+                     for role, slot in (("outline", f"outline_{course}"), ("past_paper", f"papers_{course}"))
+                     for item in self.files.get(slot, ()) if item.text and not item.error)
+
+    def topic_origin(self, course, raw_name):
+        aliases = self.topic_origins.get(course, {})
+        if raw_name in aliases:
+            return aliases[raw_name]
+        return raw_name if raw_name not in aliases.values() else None
+
+    def rated_topics(self, course, saved=()):
+        reading = self.course_topics[course]
+        previous = {topic.name: topic for topic in saved}
+        edits = self.topic_edits.get(course, {})
+        topics = []
+        for raw, extracted in zip(reading.extracted, reading.topics, strict=True):
+            details = edits.get(raw.name) or previous.get(self.topic_origin(course, raw.name))
+            fields = {"name": extracted.name, "marks": extracted.marks or 0}
+            topics.append(details.model_copy(update=fields) if details else CourseTopic(**fields))
+        return tuple(topics)
+
+    def matched_exams(self, names, earliest):
+        matched = match_exams(names, self.exam_rows, self.confirmed_matches).linked
+        exams = {}
+        for name, exam in matched.items():
+            when = exam.exam_date
+            start = exam.exam_time
+            exams[name] = (when if when and when >= earliest else None,
+                           start.replace(tzinfo=None, second=0, microsecond=0) if start else None)
+        exams.update({name: value for name, value in self.manual_exams.items() if name in names})
+        return exams
 
     def remove_course(self, course):
         self.source_dirty = True
-        self.names.pop(course)
+        name = self.names.pop(course)
+        self.confirmed_matches.pop(name, None)
+        self.manual_exams.pop(name, None)
+        self.course_topics.pop(course, None)
+        self.topic_edits.pop(course, None)
+        self.outline_attempts.pop(course, None)
+        if self.editing_course == course:
+            self.edit_course(None)
         for slot in (f"outline_{course}", f"papers_{course}"):
             self.files.pop(slot, None)
             self.queued.pop(slot, None)
 
-    def collect(self, slot, widget):
-        self.source_dirty = True
+    def collect(self, slot, widget, mark_dirty=True):
+        if mark_dirty and slot != "datesheet":
+            self.source_dirty = True
         value = st.session_state[widget]
         uploads = value if isinstance(value, list) else ([value] if value else [])
         self.queued[slot] = [(f.name, f.getvalue()) for f in uploads]
@@ -134,32 +221,72 @@ class SetupDraft:
             return None, [describe_error(error)]
 
 
+def course_snapshot(work):
+    return (tuple((course.name, tuple((topic.name, topic.marks) for topic in course.topics))
+                  for course in work.course_entries),
+            tuple(source for source in work.sources if source.role != "datesheet"))
+
+
 def current_draft(work=None):
     state = st.session_state
     key = state.workspace
     drafts = state.setdefault("setup_drafts", {})
-    if key not in drafts:
-        draft = SetupDraft()
-        if work:
-            draft.day = work.verified.as_of
-            draft.names = {i: c.name for i, c in enumerate(work.verified.courses)}
-            draft.next_course = len(draft.names)
-            name_slots = {name: i for i, name in draft.names.items()}
-            for source in work.sources:
-                if source.role == "datesheet":
-                    slot = "datesheet"
-                elif source.course in name_slots:
+    draft = drafts.setdefault(key, SetupDraft())
+    if work and (snapshot := course_snapshot(work)) != draft.course_snapshot:
+        draft.names.clear()
+        draft.course_topics.clear()
+        draft.outline_attempts.clear()
+        draft.course_origins.clear()
+        draft.topic_origins.clear()
+        draft.topic_edits.clear()
+        draft.edit_course(None)
+        draft.source_dirty = False
+        draft.files = {slot: files for slot, files in draft.files.items() if slot == "datesheet"}
+        draft.queued = {slot: files for slot, files in draft.queued.items() if slot == "datesheet"}
+        for course in work.course_entries:
+            i = draft.next_course
+            draft.next_course += 1
+            draft.names[i] = draft.course_origins[i] = course.name
+            for source in snapshot[1]:
+                if source.course == course.name:
                     group = "outline" if source.role == "outline" else "papers"
-                    slot = f"{group}_{name_slots[source.course]}"
-                else:
-                    continue
-                draft.files.setdefault(slot, []).append(CheckedFile(None, source.name, text=source.text))
-        drafts[key] = draft
-    draft = drafts[key]
-    if work and draft.saved_availability != (work.usual_hours, work.overrides):
-        draft.hours = work.usual_hours
-        draft.overrides = dict(enumerate(sorted(work.overrides.items())))
-        draft.next_day = len(draft.overrides)
+                    draft.files.setdefault(f"{group}_{i}", []).append(CheckedFile(None, source.name, text=source.text))
+            originals = (work.task_ids.outline_names.get(course.name, {}) if work.task_ids else {})
+            restored = {originals.get(topic.name, topic.name): topic.name for topic in course.topics}
+            draft.course_topics[i] = CourseTopics(
+                sources=draft.course_sources(i),
+                extracted=tuple(
+                    ExtractedTopic(name=originals.get(topic.name, topic.name),
+                                   marks=topic.marks if topic.marks or course.name in work.papers else None)
+                    for topic in course.topics
+                ),
+                renamed={raw: name for raw, name in restored.items() if raw != name},
+            )
+            draft.topic_origins[i] = restored
+        draft.course_snapshot = snapshot
+    if work:
+        draft.day = work.verified.as_of
+    if work and work.datesheet != draft.synced_datesheet:
+        source = work.datesheet
+        selected = next(iter(draft.files.get("datesheet", ())), None)
+        if not source or not selected or (selected.name, selected.text) != (source.name, source.text):
+            draft.datesheet_issue = ""
+            draft.exam_rows = ()
+            draft.confirmed_matches.clear()
+            draft.manual_exams.clear()
+            draft.datesheet_warnings = ()
+            if source:
+                draft.files["datesheet"] = [CheckedFile(None, source.name, text=source.text)]
+            else:
+                draft.files.pop("datesheet", None)
+        draft.exam_rows = work.datesheet_rows
+        draft.confirmed_matches = work.exam_links.copy()
+        draft.synced_datesheet = source
+        draft.synced_exam_links = work.exam_links
+    elif work and work.exam_links != draft.synced_exam_links:
+        draft.confirmed_matches = work.exam_links.copy()
+        draft.synced_exam_links = work.exam_links
+    if work:
         draft.saved_availability = work.usual_hours, dict(work.overrides)
     return draft
 
@@ -224,99 +351,62 @@ def upload_row(draft, prefix, slot, label, *, multiple=False, saved=False, disab
                                   on_click=draft.clear, args=(slot, index))
 
 
-def availability(draft, prefix, start, locked):
-    draft.hours = st.number_input("Usual hours per day", 0.0, 24.0, draft.hours,
-                                 key=f"{prefix}:hours", step=.5, disabled=locked)
-    st.caption("Override a specific date or enter 0 for a day off.")
-    for i, (day, hours) in list(draft.overrides.items()):
-        if day < start:
-            continue
-        when, length, remove = st.columns([1.4, 1, .5], vertical_alignment="bottom")
-        day = when.date_input("Study date", day, key=f"{prefix}:day:{i}", min_value=start, disabled=locked)
-        hours = length.number_input("Hours", 0.0, 24.0, hours, step=.5,
-                                    key=f"{prefix}:amount:{i}", disabled=locked)
-        draft.overrides[i] = day, hours
-        remove.button(":material/close:", help=f"Remove override for {day}", key=f"{prefix}:drop:{i}",
-                      on_click=draft.overrides.pop, args=(i,), disabled=locked)
-    if not locked:
-        st.button("Add override", key=f"{prefix}:add_day", on_click=draft.add_day, args=(start,))
-
-
-def materials_view(plans, key, work, approved, revision, draft, *, recorded=False):
-    locked_files = bool(approved or recorded)
-    prefix = f"materials:{key}:{approved.id if approved else 0}:{revision}"
-    left, right = st.columns([1.6, 1], gap="medium")
-    with left, st.container(border=True, key="panel_materials"):
-        st.subheader("Course materials")
-        st.caption("PrepPilot reads each selected file locally. Add one outline per course and any past papers.")
-        for i, name in draft.names.items():
-            upload_row(draft, prefix, f"outline_{i}", f"{name or 'Course'} outline",
-                       saved=bool(work and name in {c.name for c in work.verified.courses}),
-                       disabled=locked_files)
-            upload_row(draft, prefix, f"papers_{i}", f"{name or 'Course'} past papers", multiple=True,
-                       saved=bool(work and name in work.papers), disabled=locked_files)
-        if not locked_files:
-            with st.popover("Manage courses"):
-                for position, (i, name) in enumerate(draft.names.items(), start=1):
-                    widget = f"{prefix}:name:{i}"
-                    st.text_input(f"Course {position} name", name, key=widget,
-                                  placeholder="For example, Operating Systems",
-                                  on_change=draft.rename_course, args=(i, widget))
-                    if len(draft.names) > 1:
-                        st.button("Remove course", key=f"{prefix}:remove:{i}",
-                                  on_click=draft.remove_course, args=(i,))
-                st.button("Add course", key="add_course", on_click=draft.add_course)
-        elif approved:
-            st.caption("Start a new setup to change course files for an approved workspace.")
-    with right, st.container(border=True, key="panel_availability"):
-        st.subheader("Daily availability")
-        start = max(draft.day, date.today()) if approved and not recorded else draft.day
-        availability(draft, prefix, start, recorded)
-    if recorded:
+def extract_setup(draft):
+    setup, _ = draft.build()
+    if not setup:
         return
-    with st.container(border=True, key="panel_materials_save"):
-        note, link, action = st.columns([3.2, 1.2, 1.35], vertical_alignment="center")
-        note.caption("Saved availability applies to the next draft.")
-        with link:
-            nav_button("Open Datesheet", "Datesheet", key="materials_datesheet")
-        if action.button("Save availability", type="primary", key="save_availability"):
-            days = dict(draft.overrides.values())
-            if draft.hours is None:
-                st.error("Enter your usual study hours.")
-            elif len(days) != len(draft.overrides):
-                st.error("Choose each override date only once.")
-            else:
-                try:
-                    if work and (draft.hours, days) != (work.usual_hours, work.overrides):
-                        updated = work.model_copy(update={"usual_hours": draft.hours, "overrides": days})
-                        plans.save_inputs(key, approved.id if approved else None, revision, updated)
-                    draft.saved_availability = draft.hours, days
-                    if draft.flow:
-                        draft.flow.setup = draft.flow.setup.model_copy(
-                            update={"usual_hours": draft.hours, "overrides": days})
-                    st.session_state.workspace_notice = "Availability saved for the next draft."
-                    st.rerun()
-                except ValueError as error:
-                    st.error(str(error))
-
-
-def extract(draft, setup):
+    readings = [(name, draft.course_topics.get(i), draft.course_sources(i)) for i, name in draft.names.items()]
+    if not all(reading and reading.extracted and not reading.issue and reading.sources == sources
+               for _, reading, sources in readings):
+        return
+    if not draft.exam_rows and draft.datesheet_issue:
+        return
+    names = tuple(draft.names.values())
+    exams = dict.fromkeys(names, (None, None))
+    exams.update(draft.matched_exams(names, setup.as_of))
+    courses = tuple(ExtractedCourse(name=name, exam_date=exams[name][0], exam_time=exams[name][1],
+                                    topics=reading.topics) for name, reading, _ in readings)
+    warnings = (*draft.datesheet_warnings, *(warning for _, reading, _ in readings for warning in reading.warnings))
+    signature = (setup, courses, warnings)
+    if draft.extraction_sources == signature and draft.flow:
+        draft.source_dirty = False
+        return
+    draft.extraction_sources = signature
     flow = Coordinator(setup)
+    flow.prepare()
     flow.steps.append(Step(agent="Document processing", attempt=1, model=None, tokens=None,
                            elapsed_ms=sum(f.elapsed_ms for group in draft.files.values() for f in group),
                            error=None))
-    with st.status("Extracting exam dates, topics and marks…") as progress:
-        try:
-            flow.extract(Gemini(Transcript))
-        except Exception as error:
-            progress.update(label="Extraction failed", state="error")
-            st.error(str(error) if isinstance(error, RuntimeError) else
-                     "Gemini did not return usable exam details. Retry using the files already selected.")
-        else:
-            draft.flow = flow
-            draft.exams = {course.name: (course.exam_date, course.exam_time)
-                           for course in flow.transcript.courses}
-            draft.exams_confirmed = False
-            draft.source_dirty = False
-            st.session_state.workspace_notice = "Extraction complete. Review and save the exam details."
-            st.rerun()
+    flow.transcript = Transcript(courses=courses, warnings=warnings)
+    draft.flow = flow
+    draft.exams = exams
+    draft.exams_confirmed = all(day is not None for day, _ in exams.values())
+    draft.exams_revision += 1
+    draft.source_dirty = False
+
+
+def complete_setup(store, draft):
+    """Save the initial workspace once availability, exams and ratings are present."""
+    flow = draft.flow
+    if not flow or draft.source_dirty or not draft.exams_confirmed or draft.saved_availability is None:
+        return
+    courses = []
+    for index, name in draft.names.items():
+        topics = draft.rated_topics(index)
+        if not topics or any(topic.rating is None for topic in topics):
+            return
+        day, start = draft.exams[name]
+        courses.append({"name": name, "exam_date": day, "exam_time": start,
+                        "topics": [topic.model_dump() for topic in topics]})
+    try:
+        flow.confirm(RankingRequest(as_of=draft.day, courses=courses))
+        links = match_exams(tuple(draft.exams), draft.exam_rows, draft.confirmed_matches).linked
+        work = Workspace.from_flow(flow).model_copy(update={"datesheet_rows": draft.exam_rows, "exam_links": links})
+        key = store.save(work)
+    except ValueError as error:
+        st.error(describe_error(error))
+        return
+    st.session_state.setup_drafts.pop(None, None)
+    st.session_state.setup_drafts[key] = draft
+    select_workspace(key)
+    st.rerun()

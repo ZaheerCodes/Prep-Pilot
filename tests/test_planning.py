@@ -119,28 +119,31 @@ class PlanningTests(unittest.TestCase):
             def open_app():
                 return AppTest.from_file(str(root / "app.py"), default_timeout=20).run()
 
+            requests = []
+
             def generate(prompt):
-                return valid().model_dump_json()
+                requests.append(prompt)
+                return (Draft(sessions=[]) if len(requests) <= 3 else valid()).model_dump_json()
 
             with patch.dict("os.environ", PREPPILOT_DB=str(path)), patch(
                 "preppilot.ui.planning.Gemini", return_value=generate
             ):
                 app = open_app()
                 self.assertFalse(app.exception)
-                app.button(key="plan_generate").click().run()
+                self.assertIsNone(Plans(store).current(key))
+                self.assertEqual(len(requests), 3)
+                self.assertTrue(app.error)
+                app.button(key="schedule_retry").click().run()
                 self.assertFalse(app.exception)
-                app.toggle[0].set_value(True).run()
-                app.text_area[0].set_value("Move study to Saturday").run()
-                app.button(key="plan_generate").click().run()
-                self.assertFalse(app.exception)
-                self.assertEqual(Plans(store).history(key)[0].proposal.comment, "Move study to Saturday")
-                app.button(key="plan_approve").click().run()
-                self.assertFalse(app.exception)
+                self.assertEqual(len(requests), 4)
                 restored = open_app()
                 self.assertFalse(restored.exception)
-                self.assertFalse(restored.exception)
-                self.assertIn(f"Plan #{Plans(store).current(key).id} approved", restored.subheader.values)
+                self.assertEqual(restored.subheader.values, ["Agenda"])
                 self.assertEqual(Plans(store).history(key)[0].status, "approved")
+                restored.button(key="nav_Schedule History").click().run()
+                self.assertFalse(restored.exception)
+                self.assertIn("Active", restored.dataframe[0].value["Status"].tolist())
+                self.assertEqual(len(requests), 4)
 
     def test_recorded_drafts(self):
         from preppilot.workflow.planning import Proposal

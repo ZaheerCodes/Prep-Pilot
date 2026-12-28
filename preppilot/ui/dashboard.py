@@ -1,4 +1,4 @@
-"""Entry points for the editable practice plan and read-only recordings."""
+"""Entry points for the editable practice schedule and read-only recordings."""
 from datetime import date
 import json
 from pathlib import Path
@@ -15,7 +15,7 @@ from preppilot.workflow.planning import Proposal
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIOS = {
     "recorded:original": ("Original TC001", "Early availability shortfall", "Open failed review"),
-    "recorded:extra-hour": ("One extra hour", "Passing plan", "Open approved agenda"),
+    "recorded:extra-hour": ("One extra hour", "Passing schedule", "Open approved agenda"),
     "recorded:replan": ("Missed study", "Completed-work preservation", "Open replacement diff"),
 }
 
@@ -37,11 +37,11 @@ def load_recording(key):
     return work, version, original
 
 
-def practice_view(store):
+def practice_view(store, return_to_setup):
     with st.container(border=True, key="panel_practice_checkin"):
         st.subheader("Try a check-in")
-        st.caption("Open a separate practice plan dated for today. You can approve it and mark a session.")
-        if st.button("Open practice plan", key="open_practice", type="primary"):
+        st.caption("Open a separate practice schedule dated for today and mark a session.")
+        if st.button("Open practice schedule", key="open_practice", type="primary"):
             try:
                 key = practice_draft(store, date.today())
             except ValueError as error:
@@ -56,3 +56,6 @@ def practice_view(store):
             name.write(f"**{title}**")
             detail.caption(description)
             action.button(label, key=key, on_click=select_workspace, args=(key,))
+    if return_to_setup:
+        st.button("Return to my setup", key="practice_return", on_click=select_workspace,
+                  args=(st.session_state.personal_workspace,))

@@ -1,9 +1,21 @@
 """Shared desktop navigation, page headings and compact tables."""
 from html import escape
+from pathlib import Path
 
 import streamlit as st
 
-WORKSPACE_PAGES = ("Schedule", "Datesheet", "Materials & hours", "Topics", "Calendar sync")
+WORKSPACE_PAGES = (
+    ("Schedule", "schedule"),
+    ("Datesheet", "datesheet"),
+    ("Courses", "materials"),
+    ("Study Hours", "hours"),
+)
+TOOL_PAGES = (
+    ("Schedule History", "history"),
+    ("Topics Priority", "topics"),
+    ("Practice", "practice"),
+    ("Evaluation", "evaluation"),
+)
 
 
 def navigate(page, schedule_mode=None):
@@ -27,39 +39,48 @@ def nav_button(label, page, schedule_mode=None, *, key, primary=False, disabled=
 
 
 def sidebar():
-    with st.sidebar:
-        st.html('<div class="pp-brand"><span>P</span>PrepPilot</div>')
-        for heading, pages in (("Workspace", WORKSPACE_PAGES), ("Tools", ("Practice", "Evaluation"))):
-            st.html(f'<p class="pp-nav-label">{heading}</p>')
-            for page in pages:
-                active = "active" if page == st.session_state.page else "idle"
-                with st.container(key=f"menu_{active}_{page}"):
-                    st.button(page, key=f"nav_{page}", on_click=navigate, args=(page,),
-                              type="tertiary", width="stretch")
+    st.html(Path(__file__).with_name("sidebar.css"))
+    with st.sidebar, st.container(key="sidebar_navigation"):
+        st.html('<div class="pp-brand"><span aria-hidden="true">P</span>PrepPilot</div>')
+        with st.container(key="sidebar_pages"):
+            sidebar_buttons(WORKSPACE_PAGES)
+        with st.container(key="sidebar_tools"):
+            st.html('<h2 class="pp-nav-label">Tools</h2>')
+            sidebar_buttons(TOOL_PAGES)
 
 
-def heading(page, title, subtitle, choices):
-    name, workspace = st.columns([4, 1.5], vertical_alignment="center")
-    name.html(f'<div class="pp-eyebrow">{escape(page)}</div>')
-    labels = {"new": "New setup"} | choices
-    selected = "new" if st.session_state.workspace is None else st.session_state.workspace
-    if st.session_state.get("workspace_pick") != selected:
-        st.session_state.workspace_pick = selected
+def sidebar_buttons(pages):
+    for label, icon in pages:
+        with st.container(key=f"sidebar_icon_{icon}"):
+            st.button(label, key=f"nav_{label}", on_click=navigate, args=(label,),
+                      type="primary" if label == st.session_state.page else "secondary", width="stretch")
 
-    def switch():
-        selected_key = st.session_state.workspace_pick
-        st.session_state.workspace = None if selected_key == "new" else selected_key
-        st.session_state.view_revision += 1
-        st.session_state.schedule_mode = "default"
 
-    workspace.selectbox("Workspace", list(labels), format_func=labels.__getitem__,
-                        key="workspace_pick", on_change=switch, label_visibility="collapsed")
+def heading(page, title, subtitle):
+    st.html(f'<div class="pp-eyebrow">{escape(page)}</div>')
     st.title(title, anchor=False)
     st.caption(subtitle)
 
 
+def workspace_feedback():
+    if notice := st.session_state.pop("workspace_notice", None):
+        st.success(notice)
+    if error := st.session_state.pop("workspace_error", None):
+        st.error(error)
+
+
 def badge(message, tone="grey"):
     st.html(f'<span class="pp-badge pp-{tone}">{escape(str(message))}</span>')
+
+
+def panel_empty(illustration, title, description):
+    st.html(f"""
+        <div class="pp-panel-empty">
+          <div class="pp-panel-art {escape(illustration)}" aria-hidden="true"></div>
+          <h3>{escape(title)}</h3>
+          <p>{escape(description)}</p>
+        </div>
+    """)
 
 
 def table(headers, rows, *, empty="Nothing to show yet."):

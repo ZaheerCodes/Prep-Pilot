@@ -1,4 +1,4 @@
-"""The shared Schedule viewer for the agenda, draft review and history."""
+"""The active agenda, schedule updates, and read-only history."""
 from collections import Counter
 from datetime import date
 import re
@@ -8,7 +8,8 @@ import streamlit as st
 from preppilot.agents.reviewer import bottlenecks
 from preppilot.agents.scheduler import Draft, exams, topics
 from preppilot.services.gemini import Gemini
-from preppilot.ui.layout import badge, nav_button, navigate, table
+from preppilot.ui.layout import panel_empty, table, workspace_feedback
+from preppilot.ui.schedule_updates import schedule_changes
 from preppilot.workflow.planning import MAX_ROUNDS, generate_plan
 from preppilot.workflow.replanning import prepare_change
 
@@ -21,13 +22,12 @@ def block_label(work, block):
     return f"Past paper / {course.name}" if course else block.task
 
 
-def can_approve(version):
-    report = version.proposal.final.report if version else None
-    return bool(report and report.passed and version.proposal.final.draft)
+def passes_review(proposal):
+    return bool(proposal.final.draft and proposal.final.report and proposal.final.report.passed)
 
 
 def review_status(version):
-    return "Review passed" if can_approve(version) else "Review failed"
+    return "Review passed" if passes_review(version.proposal) else "Review failed"
 
 
 def format_issue(work, issue):
@@ -46,7 +46,7 @@ def reviewer_report(work, proposal):
     else:
         first = report.issues[0] if report and report.issues else next(iter(bottlenecks(work)), None)
         st.error(format_issue(work, first) if first else
-                 "Gemini did not return a usable draft. Try again when the service is available.")
+                 "Gemini did not return a usable schedule. Try again when the service is available.")
         if report and report.omitted:
             st.warning("Omitted topics: " + ", ".join(report.omitted))
         st.caption(f"Review attempts: {len(proposal.rounds)} of {MAX_ROUNDS}")
@@ -65,10 +65,17 @@ def reviewer_report(work, proposal):
                     st.write(format_issue(work, issue))
 
 
-def generate_and_save(plans, key, work, revision, active=None, previous=None, comment="", staged=None):
-    with st.status("Gemini is scheduling. The Reviewer checks the draft next.") as status:
+def generate_schedule(plans, key, work, revision, active=None, staged=None):
+    """Generate and activate a reviewed schedule, or return the failure for a dialog."""
+    target = staged if active else work
+    if target.pending_exams is not None or target.pending_courses is not None:
+        return None, "Complete the exam dates, outlines, and topic ratings before scheduling."
+    proposal = None
+    action = "Updating schedule" if active else "Creating schedule"
+    with st.status(f"{action}…") as status:
         try:
             change = None
+            previous = None
             if active:
                 change = prepare_change(
                     active.id, work, plans.progress(active.id), date.today(),
@@ -76,25 +83,41 @@ def generate_and_save(plans, key, work, revision, active=None, previous=None, co
                     dates={c.name: c.exam_date for c in staged.verified.courses},
                     times={c.name: c.exam_time for c in staged.verified.courses},
                     quizzes={(c.name, t.name): t.quiz_score for c in staged.verified.courses for t in c.topics},
+                    sources=staged.sources, staged=staged, previous_change=active.proposal.change,
                 )
-                previous = previous or active.proposal.final.draft
-            proposal = generate_plan(work, Gemini(Draft), previous, comment, change)
+                previous = active.proposal.final.draft
+            proposal = generate_plan(work, Gemini(Draft), previous, change=change)
             proposal = proposal.model_copy(update={"inputs": None if active else work,
                                                    "input_revision": revision})
-            plans.save(key, proposal)
+            version = plans.save(key, proposal)
+            if passes_review(proposal):
+                plans.decide(key, version, True)
         except (ValueError, RuntimeError) as error:
-            status.update(label="Could not generate a draft", state="error")
-            st.error(str(error))
+            status.update(label="Schedule could not be saved", state="error")
+            return None, str(error)
         except Exception:
-            status.update(label="Could not generate a draft", state="error")
-            st.error("Check the Gemini configuration and try again. Your saved inputs are still available.")
-        else:
-            status.update(label="Draft and review saved", state="complete")
-            navigate("Schedule", "draft")
-            st.rerun()
+            status.update(label="Schedule could not be created", state="error")
+            return None, "Check the Gemini configuration and try again. Your saved inputs are still available."
+        if not passes_review(proposal):
+            status.update(label="Schedule needs changes", state="error")
+            return proposal, ""
+        status.update(label="Schedule active", state="complete")
+        st.session_state.workspace_notice = "Schedule updated." if active else "Schedule created."
+        st.rerun()
 
 
-def agenda(key, version, work, marks, plans=None, *, upcoming=False, historical=False, read_only=False):
+def empty_agenda(work, ready):
+    if ready:
+        note = "Your inputs are ready for scheduling."
+    elif work and work.pending_exams is not None:
+        note = "Add complete exam details in Datesheet to create a new schedule."
+    else:
+        note = "Add your datesheet, rate your topics in Courses, and set your availability in Study Hours."
+    panel_empty("pp-agenda-art", "No active schedule", note)
+
+
+def agenda(key, version, work, marks, plans=None, *, upcoming=False, historical=False,
+           read_only=False, ready=False, show_feedback=False):
     """Render the same session rows for each agenda scope."""
     today = date.today()
     state = st.session_state
@@ -102,36 +125,46 @@ def agenda(key, version, work, marks, plans=None, *, upcoming=False, historical=
     blocks = sorted(draft.sessions, key=lambda s: s.day) if draft else []
     view_key = f"agenda_scope:{key}"
     scopes = state.setdefault("agenda_scopes", {})
-    with st.container(border=True, key="panel_schedule_agenda"):
-        title, control, study_day = st.columns([2.6, 1.5, 1.5], vertical_alignment="center")
-        title.subheader("Draft agenda" if version and version.status == "draft" else "Agenda")
-        if upcoming:
-            scope = "Upcoming"
-        elif historical or read_only or (version and version.status == "draft"):
-            scope = "All dates"
-        else:
-            scope = control.segmented_control(
-                "Agenda scope", ["Today", "All dates"], default=scopes.get(key, "Today"),
-                required=True, key=view_key, label_visibility="collapsed")
-            scopes[key] = scope
+    panel = st.container(border=True, key="panel_schedule_agenda")
+    with panel:
+        if version is None:
+            st.subheader("Agenda", anchor=False)
+            if show_feedback:
+                workspace_feedback()
+            empty_agenda(work, ready)
+            return panel
+        title, controls = st.columns([1, 2], vertical_alignment="center")
+        title.subheader("Draft agenda" if version.status == "draft" else "Agenda", anchor=False)
+        with controls, st.container(key="schedule_agenda_controls", horizontal=True,
+                                    horizontal_alignment="right", vertical_alignment="center", gap="small"):
+            study_day = st.empty()
+            if upcoming:
+                scope = "Upcoming"
+            elif historical or read_only or version.status == "draft":
+                scope = "All days"
+            else:
+                default = "Today" if scopes.get(key, "Today") == "Today" else "All days"
+                scope = st.segmented_control(
+                    "Agenda scope", ["Today", "All days"], default=default,
+                    required=True, key=view_key, label_visibility="collapsed")
+                scopes[key] = scope
+        date_label = ""
         if scope == "Today":
             blocks = [session for session in blocks if session.day == today]
-            study_day.caption(today.strftime("%A, %d %B %Y"))
+            date_label = today.strftime("%A, %d %B %Y")
         elif scope == "Upcoming":
             blocks = [session for session in blocks if session.day >= today]
-        if scope != "Today":
-            if blocks:
-                start, end = blocks[0].day, blocks[-1].day
-                study_day.caption(f"{start:%d %b %Y} to {end:%d %b %Y}" if start != end else f"{start:%d %B %Y}")
-            elif not version:
-                study_day.caption("No plan yet")
+        if scope != "Today" and blocks:
+            start, end = blocks[0].day, blocks[-1].day
+            date_label = f"{start:%d %b %Y} to {end:%d %b %Y}" if start != end else f"{start:%d %B %Y}"
+        if date_label:
+            study_day.caption(date_label)
+        if show_feedback:
+            workspace_feedback()
         if not blocks:
-            empty = ("No study sessions yet." if not version else
-                     f"No study sessions {('today' if scope == 'Today' else 'in this view')}.")
+            empty = f"No study sessions {('today' if scope == 'Today' else 'in this view')}."
             table(("Date", "Study session", "Hours", "Progress"), [], empty=empty)
-            if not version:
-                st.caption("Study sessions and check-ins will appear here after you approve a plan.")
-            return
+            return panel
 
         reviewing = version.status == "draft"
         day_hours = Counter()
@@ -154,7 +187,7 @@ def agenda(key, version, work, marks, plans=None, *, upcoming=False, historical=
                    "Review": st.column_config.TextColumn(width=156)}
         if read_only or historical or upcoming or plans is None:
             st.dataframe(rows, hide_index=True, height=height, column_config=columns)
-            return
+            return panel
 
         selection_key = f"agenda:{version.id}:{scope}:{state.view_revision}"
         saved = state.setdefault("agenda_selected", {})
@@ -173,12 +206,12 @@ def agenda(key, version, work, marks, plans=None, *, upcoming=False, historical=
                      selection_default={"selection": {"rows": indices}})
         if selected not in blocks:
             st.caption("Select a due session to record its progress.")
-            return
+            return panel
         name, actions = st.columns([3.1, 1.9], vertical_alignment="center")
         name.write(f"**Selected session**  {block_label(work, selected)}")
         if selected.day > today:
             actions.caption("Check-ins open on the study day.")
-            return
+            return panel
 
         def mark(value):
             try:
@@ -195,6 +228,7 @@ def agenda(key, version, work, marks, plans=None, *, upcoming=False, historical=
                 for slot, value in ((yes, "Studied"), (no, "Not studied")):
                     slot.button(value, key=f"mark:{version.id}:{value}", on_click=mark,
                                 args=(value,), disabled=value == old)
+    return panel
 
 
 def comparison(old, proposal, work):
@@ -223,264 +257,165 @@ def comparison(old, proposal, work):
         rows.append((name, details))
     table(("Affected work", "What changed"), rows, empty="The scheduled sessions are the same.")
     if proposal.change and proposal.change.completed:
-        st.caption(f"{len(proposal.change.completed)} completed sessions carry over on approval.")
+        st.caption(f"{len(proposal.change.completed)} completed sessions carry over.")
 
 
-def input_links():
-    left, center, right = st.columns(3)
-    with left:
-        nav_button("Edit exam details", "Datesheet", key="schedule_exams")
-    with center:
-        nav_button("Edit availability", "Materials & hours", key="schedule_availability")
-    with right:
-        nav_button("Edit topics", "Topics", key="schedule_topics")
+def schedule_history(plans, key, initial, versions):
+    with st.container(border=True, key="panel_schedule_history"):
+        if not versions:
+            st.info("No schedule history yet.")
+            return
+        rows = []
+        for version in versions:
+            status = {"approved": "Active", "draft": review_status(version), "rejected": "Discarded",
+                      "superseded": "Replaced", "cleared": "Cleared"}[version.status]
+            work = version.proposal.workspace_inputs(initial)
+            report = version.proposal.final.report
+            notes = version.comment or version.proposal.comment
+            if not notes and report and report.issues:
+                notes = format_issue(work, report.issues[0])
+            rows.append({"Schedule": f"#{version.id}", "Status": status, "Notes": notes})
+        selection = st.dataframe(
+            rows, hide_index=True, key=f"history:{key}:{tuple(v.id for v in versions)}",
+            on_select="rerun", selection_mode="single-row",
+        )
+        st.caption("Select a row to view its sessions and review details.")
+    if selection.selection.rows:
+        selected = versions[selection.selection.rows[0]]
+        work = selected.proposal.workspace_inputs(initial)
+        marks = plans.progress(selected.id) if isinstance(key, int) else {}
+        agenda(key, selected, work, marks, historical=True)
+        with st.expander("Reviewer report"):
+            reviewer_report(work, selected.proposal)
 
 
-def version_history(key, versions, approved, pending):
-    state = st.session_state
-    st.subheader("Version history")
-    rows = []
-    for version in versions:
-        decision = {"approved": "Approved / active", "draft": review_status(version),
-                    "rejected": "Rejected", "superseded": "Superseded"}[version.status]
-        if version.status == "superseded" and version.decision == "approved":
-            decision = "Approved / replaced"
-        report = version.proposal.final.report
-        notes = version.comment or version.proposal.comment or {
-            "approved": "Current schedule",
-            "rejected": "Declined by student",
-            "draft": "Waiting for approval" if can_approve(version) else
-                     (report.issues[0] if report and report.issues else "No usable draft"),
-        }.get(version.status, "")
-        rows.append({"Version": f"Plan #{version.id}", "Decision": decision, "Notes": notes})
-    if rows:
-        selection = st.dataframe(rows, hide_index=True, key=f"history:{key}:{tuple(v.id for v in versions)}",
-                                 on_select="rerun", selection_mode="single-row")
-        chosen = selection.selection.rows
-        if st.button("Open selected version", disabled=not chosen):
-            state.history_version = versions[chosen[0]].id
-            navigate("Schedule", "version")
-            st.rerun()
-    left, right, _ = st.columns([1.4, 1.4, 3])
-    with left:
-        nav_button("Open active plan" if approved else "Back to agenda", "Schedule", "active", key="history_active")
-    if pending:
-        with right:
-            nav_button("Open draft review", "Schedule", "draft", key="history_draft")
-    st.caption("Check-ins are available when viewing the active approved plan.")
-
-
-def draft_review(plans, key, view, active, initial, baseline, staged, revision, blocked, *, original=None):
-    proposal = view.proposal
-    work = proposal.workspace_inputs(initial)
-    recorded = plans is None
-    read_only = recorded or view.status != "draft"
-    current = active is not None
-    stale = not read_only and (revision != (proposal.input_revision or 0)
-                               or (proposal.change and (not active or proposal.change.base != active.id)))
-    if not read_only and proposal.change and not stale:
-        marks = plans.progress(active.id)
-        expected = {session: "Studied" for session in proposal.change.completed}
-        expected.update({session: "Not studied" for session in proposal.change.missed})
-        stale = marks != expected
-    with st.container(border=True, key="panel_draft_versions"):
-        st.subheader("Plan versions")
-        left, middle, right = st.columns([1.4, 1.6, 1.1], vertical_alignment="center")
-        with left:
-            if proposal.change:
-                badge(f"Plan #{proposal.change.base} / {'Active' if current and active.id == proposal.change.base else 'Base'}",
-                      "green" if current and active.id == proposal.change.base else "grey")
-            else:
-                badge(f"Plan #{active.id} / Active" if active else "No approved plan", "green" if active else "grey")
-        with middle:
-            badge(f"Draft #{view.id} / {review_status(view)}", "green" if can_approve(view) else "red")
-        with right:
-            nav_button("Recorded scenarios" if recorded else ("Open active plan" if active else "Back to agenda"),
-                       "Practice" if recorded else "Schedule", "active", key="draft_active")
-    if proposal.change and proposal.final.draft and (original or active):
-        with st.container(border=True, key="panel_draft_diff"):
+def recorded_schedule(key, version, work, original):
+    proposal = version.proposal
+    if version.status == "approved":
+        panel = agenda(key, version, work, {}, read_only=True)
+        with panel, st.expander("Reviewer report"):
+            reviewer_report(work, proposal)
+        return
+    with st.container(border=True, key="panel_schedule_agenda"):
+        st.subheader("Agenda", anchor=False)
+        if original:
             st.subheader("Draft changes")
-            comparison(original or active.proposal.final.draft, proposal, work)
-    elif can_approve(view):
-        agenda(key, view, work, {}, read_only=True)
-    with st.container(border=True, key="panel_draft_report"):
-        if not can_approve(view):
+            comparison(original, proposal, work)
+        else:
             st.subheader("Draft review")
         reviewer_report(work, proposal)
-        if not read_only and not can_approve(view):
-            input_links()
-        if not can_approve(view) and proposal.final.draft:
-            with st.expander("Inspect draft agenda"):
-                agenda(key, view, work, {}, read_only=True)
-    if read_only:
-        return
-    if stale or blocked:
-        st.warning("Review updated inputs and generate a new draft before approval.")
-    elif can_approve(view):
-        st.caption("Approving this draft activates it for check-ins. Calendar sync is a separate action.")
 
-    with st.container(border=True, key="panel_draft_actions"):
-        request, reject, approve = st.columns([1.4, 1.35, 1.4], vertical_alignment="center")
-        edit_mode = request.toggle("Request changes", key=f"edit:{view.id}", disabled=blocked)
-        reason = ""
-        if current:
-            rejected = reject.button("Keep current", key="replan_reject")
+
+def show_schedule_failure(work, proposal, message):
+    if message:
+        st.error(message)
+    elif proposal:
+        reviewer_report(proposal.workspace_inputs(work), proposal)
+
+
+@st.dialog("Schedule could not be created", width="medium")
+def creation_issue(plans, key, work, revision, failure):
+    if st.button("Retry scheduling", key="schedule_retry", type="primary"):
+        failure = generate_schedule(plans, key, work, revision)
+        st.session_state.initial_schedule_issues[key, revision] = failure
+    show_schedule_failure(work, *failure)
+    st.caption("You can adjust your inputs on Datesheet, Courses, or Study Hours.")
+
+
+@st.dialog("Update Schedule", width="medium")
+def schedule_update_dialog(plans, active, baseline, staged, revision, missed, changes):
+    table(("Change", "Before", "Now"), changes)
+    st.caption("Discard restores the inputs used by the active schedule and keeps your check-ins.")
+    empty = staged.pending_courses == ()
+    incomplete = not empty and (staged.pending_exams is not None or staged.pending_courses is not None)
+    if incomplete:
+        if staged.pending_exams is not None or any(not day for day, _ in staged.exam_details.values()):
+            st.caption("Enter the missing exam dates in Datesheet.")
+        if staged.pending_courses and any(not course.topics for course in staged.pending_courses):
+            st.caption("Add an outline for each course in Courses.")
+        if staged.pending_courses and any(topic.rating is None for course in staged.pending_courses for topic in course.topics):
+            st.caption("Rate topics in Courses.")
+    if empty:
+        st.caption("Updating will clear the active schedule and keep its check-ins in Schedule History.")
+    with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
+        discard = st.button("Discard changes", key="schedule_update_discard")
+        update = st.button("Update Schedule", key="schedule_update_apply", type="primary", disabled=incomplete)
+    if discard:
+        try:
+            plans.discard_schedule_changes(active, revision, missed)
+        except ValueError as error:
+            st.error(str(error))
         else:
-            with reject, st.popover("Reject draft"):
-                reason = st.text_input("Reason (optional)", key=f"reason:{view.id}")
-                rejected = st.button("Reject this draft", key="plan_reject")
-        accepted = approve.button("Approve replacement" if current else "Approve plan",
-                                  key="replan_approve" if current else "plan_approve",
-                                  type="primary", disabled=not can_approve(view) or stale or blocked)
-        if accepted or rejected:
+            st.session_state.workspace_notice = "Schedule changes discarded."
+            st.rerun()
+    if update:
+        if empty:
             try:
-                plans.decide(key, view.id, accepted, reason if rejected else "")
-                if accepted:
-                    notice = "Replacement approved." if current else "Plan approved."
-                else:
-                    notice = "Current plan kept." if current else "Draft rejected."
-                st.session_state.workspace_notice = notice
-                navigate("Schedule", "active")
-                st.rerun()
+                plans.clear_empty_schedule(active.workspace, active.id, revision, staged)
             except ValueError as error:
                 st.error(str(error))
-        if edit_mode or stale or not can_approve(view):
-            comment = st.text_area("What would you like to change?", key=f"change:{view.id}") if edit_mode else ""
-            if st.button("Generate replacement" if current else "Generate revised draft", key="plan_generate",
-                         type="primary", disabled=blocked or (edit_mode and not comment.strip())):
-                previous = None if stale else proposal.final.draft
-                generate_and_save(plans, key, baseline if current else staged, revision, active,
-                                  previous, comment.strip(), staged)
-
-
-def schedule_view(plans, key, initial, baseline, staged, revision, versions, setup):
-    state = st.session_state
-    mode = state.get("schedule_mode", "default")
-    approved = next((v for v in versions if v.status == "approved"), None)
-    pending = next((v for v in versions if v.status == "draft"), None)
-    blocked = bool(not approved and (setup.source_dirty or (setup.flow and not setup.flow.verified)))
-
-    if mode == "history":
-        with st.container(border=True, key="panel_schedule_history"):
-            version_history(key, versions, approved, pending)
-        return
-    if mode == "version":
-        selected = next((v for v in versions if v.id == state.get("history_version")), None)
-        if selected and selected not in (approved, pending):
-            st.info(f"Plan #{selected.id} / {selected.status.title()}. {selected.comment}")
-            agenda(key, selected, selected.proposal.workspace_inputs(initial),
-                   plans.progress(selected.id), historical=True)
-            with st.expander("Reviewer report"):
-                reviewer_report(selected.proposal.workspace_inputs(initial), selected.proposal)
-            nav_button("Back to history", "Schedule", "history", key="back_history")
+            else:
+                st.session_state.workspace_notice = "Schedule cleared."
+                st.rerun()
             return
-        mode = "draft" if selected and selected == pending else "active"
-    if pending and (mode == "draft" or (mode == "default" and not approved)):
-        draft_review(plans, key, pending, approved, initial, baseline, staged, revision, blocked)
+        proposal, message = generate_schedule(plans, active.workspace, baseline, revision, active, staged)
+        st.info("Your current schedule is still active.")
+        show_schedule_failure(staged, proposal, message)
+
+
+def schedule_update_action(plans, active, baseline, staged, revision):
+    missed = plans.pending_misses(active.id)
+    changes = schedule_changes(baseline, staged, missed)
+    if not changes:
         return
 
-    marks = plans.progress(approved.id) if approved else {}
-    missed = sum(status == "Not studied" for status in marks.values())
-    if approved:
-        today = date.today()
-        today_blocks = [s for s in approved.proposal.final.draft.sessions if s.day == today]
-        completed = [b for b in today_blocks if marks.get(b) == "Studied"]
-        with st.container(border=True, key="panel_schedule_status"):
-            status, history = st.columns([4, 1.3], vertical_alignment="center")
-            with status:
-                st.subheader(f"Plan #{approved.id} approved")
-                badge("Active", "green")
-                st.caption(f"{len(completed)} of {len(today_blocks)} sessions complete / "
-                           f"{sum(b.hours for b in completed):g} of {sum(b.hours for b in today_blocks):g} study hours today"
-                           if mode != "upcoming" else "Upcoming study days eligible for Calendar sync")
-            with history:
-                nav_button("Review history", "Schedule", "history", key="schedule_history")
-                if pending:
-                    nav_button("Review draft", "Schedule", "draft", key="schedule_draft")
-    else:
-        with st.container(border=True, key="panel_schedule_inputs_summary"):
-            ready = bool(staged and not blocked)
-            title, history = st.columns([4, 1.3], vertical_alignment="center")
-            title.subheader("Inputs ready" if ready else "Set up your inputs")
-            with history:
-                if versions:
-                    nav_button("Review history", "Schedule", "history", key="schedule_history")
-            slots = st.columns(3)
-            has_datesheet = any(item.text for item in setup.files.get("datesheet", []))
-            materials_ready = all(name and any(item.text for item in setup.files.get(f"outline_{i}", []))
-                                  for i, name in setup.names.items())
-            summaries = [
-                ("Datesheet", f"{len(staged.verified.courses)} exams confirmed" if ready else
-                 ("Text ready" if has_datesheet else "Upload exam file")),
-                ("Materials & hours", "Required files ready" if ready or materials_ready else "Add outlines and availability"),
-                ("Topics", f"{len(staged.ranking)} topics confirmed" if ready else "Check after extraction"),
-            ]
-            for slot, (page, label) in zip(slots, summaries):
-                with slot:
-                    nav_button(page, page, key=f"input_link:{page}")
-                    st.caption(label)
-    agenda(key, approved, baseline, marks, plans, upcoming=mode == "upcoming")
-    if mode == "upcoming" and approved:
-        nav_button("Back to Calendar", "Calendar sync", key="back_calendar", primary=True)
+    count = len(changes)
+    with st.container(key="schedule_update_action"):
+        st.html(f'<span class="pp-schedule-update-count" aria-hidden="true">{count}</span>')
+        requested = st.button("Update Schedule", key="schedule_update_open", type="primary",
+                              help=f"{count} pending {'change' if count == 1 else 'changes'}")
+    if requested:
+        schedule_update_dialog(plans, active, baseline, staged, revision, missed, changes)
+
+
+def setup_ready(work, setup):
+    return bool(work and work.pending_exams is None and not setup.source_dirty
+                and work.pending_courses is None and (not setup.flow or setup.flow.verified))
+
+
+def schedule_view(plans, key, work, active, revision, versions, setup):
+    state = st.session_state
+    marks = plans.progress(active.id) if active else {}
+    ready = setup_ready(work, setup)
+    agenda(key, active, work, marks, plans, ready=ready, show_feedback=True)
+    if active or not ready:
         return
-    if missed:
-        st.warning(f"{missed} missed {'session saved' if missed == 1 else 'sessions saved'}. "
-                   "Generate a replacement when you are ready.")
-    if approved and mode == "inputs":
-        with st.container(border=True, key="panel_schedule_staged"):
-            st.subheader("Plan inputs")
-            changes = []
-            active_exams = [(c.name, c.exam_date, c.exam_time) for c in baseline.verified.courses]
-            staged_exams = [(c.name, c.exam_date, c.exam_time) for c in staged.verified.courses]
-            if staged_exams != active_exams:
-                changes.append("Exam details")
-            if (staged.usual_hours, staged.overrides) != (baseline.usual_hours, baseline.overrides):
-                changes.append("Availability")
-            if staged.verified != baseline.verified and any(
-                {(t.name, t.quiz_score) for t in a.topics} != {(t.name, t.quiz_score) for t in b.topics}
-                for a, b in zip(baseline.verified.courses, staged.verified.courses, strict=True)
-            ):
-                changes.append("Quiz scores")
-            if changes:
-                st.info(", ".join(changes) + " saved for the next draft.")
+
+    stamp = key, revision
+    issues = state.setdefault("initial_schedule_issues", {})
+    if stamp not in issues:
+        # A previously reviewed initial schedule, including offline Practice,
+        # can activate without another request to Gemini.
+        existing = next((v for v in versions if v.status == "draft" and not v.proposal.change
+                         and (v.proposal.input_revision or 0) == revision), None)
+        if existing and passes_review(existing.proposal):
+            try:
+                plans.decide(key, existing.id, True)
+            except ValueError as error:
+                issues[stamp] = None, str(error)
             else:
-                st.caption("Open the relevant input page to make a change.")
-            input_links()
-    with st.container(border=True, key="panel_schedule_actions"):
-        if approved:
-            note, calendar, action = st.columns([3.4, 1.45, 1.7], vertical_alignment="center")
-            note.caption(f"Plan #{approved.id} stays active during draft review.")
-            with calendar:
-                if mode == "inputs":
-                    nav_button("Back to agenda", "Schedule", "active", key="inputs_back")
-                elif missed:
-                    nav_button("Change plan inputs", "Schedule", "inputs", key="schedule_inputs")
-                elif not baseline.practice:
-                    nav_button("Sync to Calendar", "Calendar sync", key="schedule_calendar")
-            with action:
-                if mode == "inputs" or missed:
-                    if st.button("Generate replacement", key="replan_generate", type="primary"):
-                        generate_and_save(plans, key, baseline, revision, approved, staged=staged)
-                else:
-                    nav_button("Change plan inputs", "Schedule", "inputs", key="schedule_inputs", primary=True)
-        elif staged and not blocked:
-            st.info("Gemini uses your confirmed inputs. The Reviewer checks the result in up to three rounds.")
-            if pending:
-                nav_button("Review draft", "Schedule", "draft", key="schedule_draft", primary=True)
-            elif st.button("Generate draft", key="plan_generate", type="primary"):
-                generate_and_save(plans, key, staged, revision)
+                state.workspace_notice = "Schedule created."
+                st.rerun()
+        elif existing:
+            issues[stamp] = existing.proposal, ""
         else:
-            materials, _ = setup.build()
-            if setup.flow and not setup.source_dirty and setup.exams_confirmed:
-                page, label, hint = (("Topics", "Review topics", "Rate and save your topics.") if setup.saved_availability
-                                     else ("Materials & hours", "Save availability", "Set the hours you can study."))
-            elif not any(item.text for item in setup.files.get("datesheet", [])):
-                page, label, hint = "Datesheet", "Add datesheet", "Upload a readable datesheet."
-            elif materials is None and not (setup.flow and not setup.source_dirty):
-                page, label, hint = "Materials & hours", "Add course materials", "Add a readable outline for each course."
-            else:
-                page, label, hint = "Datesheet", "Open Datesheet", "Extract or confirm your exam dates and times."
-            note, action = st.columns([4.5, 1.6], vertical_alignment="center")
-            note.write(hint)
-            with action, st.container(horizontal_alignment="right"):
-                nav_button(label, page, key="next_input", primary=True)
+            with panel:
+                issues[stamp] = generate_schedule(plans, key, work, revision)
+            st.rerun()
+
+    shown = state.setdefault("initial_schedule_issue_shown", set())
+    with panel:
+        requested = st.button("Review scheduling issue", key="schedule_issue_review")
+    if stamp not in shown or requested:
+        shown.add(stamp)
+        creation_issue(plans, key, work, revision, issues[stamp])

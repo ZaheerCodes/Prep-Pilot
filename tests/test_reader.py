@@ -1,3 +1,4 @@
+from datetime import date
 from tempfile import TemporaryDirectory
 from pathlib import Path
 import unittest
@@ -7,9 +8,10 @@ from streamlit.testing.v1 import AppTest
 
 from pydantic import ValidationError
 
-from preppilot.agents.reader import read_documents
+from preppilot.agents.reader import ExtractedExam, read_course_materials, read_documents
 from preppilot.research import load_case
 from preppilot.workflow.coordinator import Coordinator
+from preppilot.workflow.exam_matching import match_exams
 from preppilot.services.documents import extract_sources
 from preppilot.ui.setup import SetupDraft
 
@@ -57,6 +59,14 @@ class ReaderTests(unittest.TestCase):
         draft = read_documents(self.sources, lambda _: reply)
         self.assertIsNone(draft.courses[1].topics[0].marks)
 
+    def test_outline_can_be_read_without_datesheet(self):
+        outline = next(source for source in self.sources if source.role == "outline")
+        generate = Mock(return_value='{"topics":[{"name":"Deadlocks","marks":0}],"warnings":[]}')
+        result = read_course_materials(outline, (), generate)
+        self.assertEqual(result.topics[0].name, "Deadlocks")
+        self.assertIsNone(result.topics[0].marks)
+        self.assertNotIn("datesheet", generate.call_args.args[0].casefold())
+
     def test_review_screen_and_missing_rating(self):
         root = Path(__file__).resolve().parents[1]
         app = AppTest.from_file(str(root / "app.py"), default_timeout=15)
@@ -75,3 +85,17 @@ class ReaderTests(unittest.TestCase):
         app.button(key="verify").click().run()
         self.assertFalse(app.exception)
         self.assertTrue(app.error)
+
+
+class ExamMatchingTests(unittest.TestCase):
+    def test_short_names_and_ambiguous_matches(self):
+        database = ExtractedExam(name="Database", exam_date=date(2027, 1, 15), exam_time=None)
+        os = ExtractedExam(name="OPERATING-SYSTEMS", exam_date=date(2027, 1, 12), exam_time=None)
+        courses = ("Database Systems", "Operating Systems")
+        result = match_exams(courses, (database, os))
+        self.assertEqual(result.linked, {"Operating Systems": os})
+        self.assertEqual(result.suggestions, {"Database Systems": database})
+        ambiguous = match_exams((*courses, "Database Administration"), (database, os))
+        self.assertEqual(ambiguous.suggestions, {})
+        confirmed = match_exams(courses, (database, os), {"Database Systems": database})
+        self.assertEqual(confirmed.linked, {"Operating Systems": os, "Database Systems": database})

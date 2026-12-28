@@ -1,0 +1,39 @@
+.pp-datesheet-art {
+    background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20148%20120%22%3E%3Cellipse%20cx%3D%2274%22%20cy%3D%2263%22%20rx%3D%2256%22%20ry%3D%2252%22%20fill%3D%22%23eaf1ff%22/%3E%3Cpath%20d%3D%22M20%2083h12m-6-6v12m90-43h12m-6-6v12%22%20fill%3D%22none%22%20stroke%3D%22%237a9ad9%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22/%3E%3Crect%20x%3D%2250%22%20y%3D%2230%22%20width%3D%2255%22%20height%3D%2270%22%20rx%3D%229%22%20fill%3D%22%23d4e2fc%22/%3E%3Cpath%20d%3D%22M51%2023h27l20%2020v41a8%208%200%200%201-8%208H51a8%208%200%200%201-8-8V31a8%208%200%200%201%208-8Z%22%20fill%3D%22white%22%20stroke%3D%22%232458c5%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M78%2024v15a4%204%200%200%200%204%204h15%22%20fill%3D%22none%22%20stroke%3D%22%232458c5%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M55%2051h11m-11%2010h29M55%2071h29M55%2081h21%22%20fill%3D%22none%22%20stroke%3D%22%23a4bde9%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.st-key-datesheet_preview_failed button:not(:disabled) {
+    color: #94252e;
+    border-color: #e2abb1;
+    background: #fcecee;
+}
+
+.st-key-datesheet_preview_failed button:not(:disabled):hover {
+    color: #811d30;
+    border-color: #b8505e;
+    background: #f9dfe3;
+}
+
+.st-key-datesheet_clear_action button p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.st-key-datesheet_clear_action button {
+    padding-inline: .65rem;
+}
+
+[data-testid="stDialog"] .st-key-datesheet_preview_text {
+    background: #f2f5fa;
+    border-color: #d8e1ee;
+    border-radius: .625rem;
+    scrollbar-gutter: stable;
+}
+
+.st-key-datesheet_preview_text .pp-preview {
+    font-size: .875rem;
+}

@@ -26,5 +26,8 @@ def record(db, version: int, draft: Draft, block: Session, status: Status, today
     if status not in ("Studied", "Not studied"):
         raise ValueError("Select Studied or Not studied.")
     db.execute("""INSERT INTO progress(version,session,status) VALUES (?,?,?)
-                  ON CONFLICT(version,session) DO UPDATE SET status=excluded.status""",
+                  ON CONFLICT(version,session) DO UPDATE SET
+                  missed_update_dismissed=CASE WHEN progress.status=excluded.status
+                      THEN progress.missed_update_dismissed ELSE 0 END,
+                  status=excluded.status""",
                (version, block.model_dump_json(), status))

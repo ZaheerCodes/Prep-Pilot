@@ -19,15 +19,28 @@ class Change(Record):
     completed: tuple[Session, ...]
     missed: tuple[Session, ...]
     triggers: tuple[str, ...]
+    retired_marks: tuple[tuple[Session, Status], ...] = ()
+    earlier_study: tuple[Session, ...] = ()
+
+    @property
+    def retired_study(self) -> tuple[Session, ...]:
+        return (*self.earlier_study, *(session for session, status in self.retired_marks if status == "Studied"))
 
 
 def prepare_change(base: int, work: Workspace, marks: dict[Session, Status], today: date,
                    *, hours=None, overrides=None, dates=None, times=None, quizzes=None,
-                   replace_overrides=False) -> Change:
+                   replace_overrides=False, sources=None, staged=None, previous_change=None) -> Change:
     start = max(work.verified.as_of, today)
     completed = tuple(s for s, status in marks.items() if status == "Studied")
     missed = tuple(s for s, status in marks.items() if status == "Not studied")
     triggers = [f"Missed {description(work, s)} on {s.day}" for s in missed]
+    sources = work.sources if sources is None else tuple(sources)
+    if next((source for source in sources if source.role == "datesheet"), None) != work.datesheet:
+        triggers.append("Datesheet file changed")
+    if tuple(source for source in sources if source.role != "datesheet") != tuple(
+        source for source in work.sources if source.role != "datesheet"
+    ):
+        triggers.append("Course materials changed")
     request = work.verified.model_dump()
     for course in request["courses"]:
         name = course["name"]
@@ -51,6 +64,12 @@ def prepare_change(base: int, work: Workspace, marks: dict[Session, Status], tod
     changes.update(overrides or {})
     if hours != work.usual_hours or changes != work.overrides:
         triggers.append("Study availability changed")
+    target = work
+    if staged is not None:
+        target = staged
+        verified = staged.verified
+        if staged.task_ids != work.task_ids and staged.task_ids is not None:
+            triggers.append("Course or topic structure changed")
     # Historical capacity belongs to the old schedule, even when regular hours change.
     for day, limit in calendar(work).items():
         if day < start:
@@ -61,18 +80,26 @@ def prepare_change(base: int, work: Workspace, marks: dict[Session, Status], tod
     for course in verified.courses:
         for row in rank_topics(RankingRequest(as_of=min(start, course.exam_date), courses=[course])):
             rows[row.course, row.topic] = row
-    revised = Workspace.model_validate(work.model_dump() | {
-        "verified": verified, "ranking": [rows[r.course, r.topic] for r in work.ranking],
-        "usual_hours": hours, "overrides": changes,
+    ranked = ([rows[r.course, r.topic] for r in work.ranking] if target.task_ids is None
+              else sorted(rows.values(), key=lambda row: -row.priority))
+    revised = Workspace.model_validate(target.model_dump() | {
+        "verified": verified, "ranking": ranked,
+        "usual_hours": hours, "overrides": changes, "sources": sources,
     })
+    retained = topics(revised).keys() | exams(revised).keys()
+    retired = tuple((session, status) for session, status in marks.items() if session.task not in retained)
+    completed = tuple(session for session in completed if session.task in retained)
+    missed = tuple(session for session in missed if session.task in retained)
+    earlier = tuple(session for session in previous_change.retired_study if session.day >= start) if previous_change else ()
     return Change(base=base, work=revised, start=start, completed=completed, missed=missed,
-                  triggers=triggers or ["Student requested a new schedule"])
+                  triggers=triggers or ["Student requested a new schedule"], retired_marks=retired, earlier_study=earlier)
 
 
 def remaining(change: Change, generate, previous, feedback, comment) -> Draft:
     work = change.work
     done = change.completed
-    limits = {str(day): max(0, limit - sum(s.hours for s in done if s.day == day))
+    studied = (*done, *change.retired_study)
+    limits = {str(day): max(0, limit - sum(s.hours for s in studied if s.day == day))
               for day, limit in calendar(work).items() if day >= change.start}
     tasks = {}
     for task, row in sorted(topics(work).items(), key=lambda item: -item[1].priority):
@@ -86,6 +113,7 @@ def remaining(change: Change, generate, previous, feedback, comment) -> Draft:
                 if not any(s.task == key for s in done)}
     if not tasks and not practice:
         return Draft(sessions=done)
+    retained = topics(work).keys() | exams(work).keys()
     data = {
         "available_hours_after_completed_work": limits,
         "exams": {c.name: str(c.exam_date) for c in work.verified.courses},
@@ -93,7 +121,7 @@ def remaining(change: Change, generate, previous, feedback, comment) -> Draft:
         "completed_do_not_repeat": [s.model_dump(mode="json") for s in done],
         "missed_move_to_later_days": [s.model_dump(mode="json") for s in change.missed],
         "old_unfinished": [s.model_dump(mode="json") for s in previous.sessions
-                           if s not in done] if previous else [],
+                           if s not in done and s.task in retained] if previous else [],
         "review_feedback": feedback, "student_preferences": comment,
     }
     prompt = f"""Reschedule only the remaining tasks. Output only new sessions using listed dates.
@@ -122,4 +150,9 @@ def review_change(change: Change, draft: Draft):
         if any(s.task == block.task and s.kind == block.kind and s.day == block.day
                for s in change.missed):
             issues.append(f"Move missed {block.task} after {block.day}.")
+    retired_study = [s for s in change.retired_study if s.day >= change.start]
+    for day in {session.day for session in retired_study}:
+        used = sum(s.hours for s in (*draft.sessions, *retired_study) if s.day == day)
+        if used > change.work.hours_on(day) + 1e-8:
+            issues.append(f"{day} exceeds available hours after previously completed study.")
     return report.model_copy(update={"issues": tuple(issues)})

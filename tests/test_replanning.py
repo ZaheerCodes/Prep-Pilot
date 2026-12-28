@@ -81,30 +81,43 @@ class ReplanTests(unittest.TestCase):
         ), patch("preppilot.ui.setup.date", Day):
             app = AppTest.from_file(str(root / "app.py"), default_timeout=20).run()
             self.assertFalse(app.exception)
-            self.assertTrue(app.warning)
+            self.assertEqual(app.subheader.values, ["Agenda"])
+            self.assertTrue(any(button.key == "schedule_update_open" for button in app.button))
             select_agenda_row(app, 0)
             app.button(key=f"mark:{self.base}:Studied").click().run()
             self.assertFalse(app.exception)
             self.assertEqual(self.plans.progress(self.base)[self.missed], "Studied")
             self.assertEqual(app.dataframe[0].value["Progress"].tolist(), ["Studied", "Pending"])
-            app.button_group(key=f"agenda_scope:{self.key}").set_value("All dates").run()
+            self.assertFalse(any(button.key == "schedule_update_open" for button in app.button))
+            app.button_group(key=f"agenda_scope:{self.key}").set_value("All days").run()
             app.button_group(key=f"agenda_scope:{self.key}").set_value("Today").run()
             app.button(key=f"mark:{self.base}:Not studied").click().run()
             self.assertEqual(self.plans.progress(self.base)[self.missed], "Not studied")
-            app.button(key="schedule_inputs").click().run()
-            app.button(key="schedule_exams").click().run()
-            editor = app.data_editor[0]
-            app.session_state[editor.key] = {"edited_rows": {0: {"Exam date": "2027-01-14"}},
-                                             "added_rows": [], "deleted_rows": []}
-            app.button(key="save_exams").click().run()
+
+            def save_exam_edit():
+                editor = app.data_editor[0]
+                app.session_state[editor.key] = {"edited_rows": {0: {"Exam date": "2027-01-14"}},
+                                                "added_rows": [], "deleted_rows": []}
+                app.run()
+
+            app.button(key="nav_Datesheet").click().run()
+            save_exam_edit()
             self.assertFalse(app.exception)
             revision, staged = self.plans.inputs(self.key, self.plans.current(self.key), self.work)
             self.assertEqual(revision, 1)
             self.assertEqual(staged.verified.courses[0].exam_date, date(2027, 1, 14))
             self.assertEqual(self.plans.active_work(self.key), self.work)
-            app.button(key="nav_Schedule").click().run()
-            app.button(key="schedule_inputs").click().run()
-            self.assertTrue(any("Exam details saved" in item.value for item in app.info))
+            app.button(key="schedule_update_open").click().run()
+            self.assertTrue(any("Operating Systems exam date" in item.value for item in app.get("html")))
+            self.assertTrue(any('aria-hidden="true">2</span>' in item.value for item in app.get("html")))
+            app.button(key="schedule_update_discard").click().run()
+            self.assertFalse(app.exception)
+            self.assertFalse(any(button.key == "schedule_update_open" for button in app.button))
+            self.assertEqual(self.plans.inputs(self.key, self.plans.current(self.key), self.work)[1], self.work)
+            self.assertEqual(self.plans.progress(self.base)[self.missed], "Not studied")
+            self.assertEqual(self.plans.pending_misses(self.base), ())
+
+            save_exam_edit()
             sessions = []
             for block in valid().sessions[1:]:
                 if block.task == self.missed.task:
@@ -114,16 +127,15 @@ class ReplanTests(unittest.TestCase):
             def scheduler(_):
                 return Draft(sessions=sessions).model_dump_json()
 
-            with patch("preppilot.ui.planning.Gemini", return_value=scheduler):
-                app.button(key="replan_generate").click().run()
-                self.assertFalse(app.exception)
-                self.assertIn("Draft changes", app.subheader.values)
-                app.button(key="replan_reject").click().run()
+            app.button(key="schedule_update_open").click().run()
+            with patch("preppilot.ui.planning.Gemini", return_value=lambda _: '{"sessions": []}'):
+                app.button(key="schedule_update_apply").click().run()
                 self.assertEqual(self.plans.current(self.key).id, self.base)
-                app.button(key="replan_generate").click().run()
+                self.assertTrue(app.error)
+            with patch("preppilot.ui.planning.Gemini", return_value=scheduler):
+                app.button(key="schedule_update_apply").click().run()
                 self.assertFalse(app.exception)
-                app.button(key="replan_approve").click().run()
-                self.assertFalse(app.exception)
+                self.assertFalse(any(button.key == "schedule_update_open" for button in app.button))
             active = self.plans.current(self.key)
             self.assertNotEqual(active.id, self.base)
             self.assertEqual(self.plans.progress(active.id), {self.done: "Studied"})

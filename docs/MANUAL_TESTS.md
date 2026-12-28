@@ -4,21 +4,24 @@ Start at [the local app](http://127.0.0.1:8512). Record the case, steps, expecte
 
 ## First pass without API calls
 
-- [ ] Open the empty agenda in **Schedule**. Follow the link to **Datesheet** and confirm extraction is disabled until the required sources are ready.
-- [ ] In **Practice**, choose **Open practice plan**. Check that the review passed, then approve the plan. Calendar sync should be unavailable for the practice workspace.
-- [ ] Select a session in **Schedule** and mark it **Studied**. Switch to **All dates**, then back to **Today**. Check that the selection and status persist.
-- [ ] Change the same session to **Not studied**. Look for the missed-work notice and **Generate replacement**. Stop before generating if you want to stay offline.
-- [ ] In **Practice**, compare the original TC001 with the extra-hour version. Inspect the missed-session example and its review rounds. Open **Topics** and check that the recorded workspace is read-only.
+- [ ] Check the fixed sidebar width, top-left logo, full-width icon buttons and bottom **Tools** group. Tab through all eight buttons and check that each destination highlights its button.
+- [ ] Open the empty Agenda in **Schedule** and check the setup guidance. Open **Courses** and **Datesheet** and check their illustrated empty states.
+- [ ] In **Practice**, choose **Open practice schedule**. The reviewed sample should open as the active schedule.
+- [ ] Select a session in **Schedule** and mark it **Studied**. Switch to **All days**, then back to **Today**. Check that the selection and status persist.
+- [ ] Mark the same session **Not studied**. Check the **Update Schedule** count and open the dialog. Discard the changes and check that the badge clears while the check-in remains recorded.
+- [ ] In **Practice**, compare the original TC001 with the extra-hour version. Inspect the missed-session example and its review rounds. Open **Topics Priority** under **Tools** and check that its table is read-only.
 - [ ] In **Evaluation**, inspect the recorded S01 pilot and export the CSV. Compare the four rows with the summary. Running a new batch can call Gemini.
 
 ## Live pass with Gemini
 
 - [ ] Upload the [TC001 documents](research/TC001/files/) or your own anonymized files. TC001 has a January 2027 datesheet. Use future exam dates for ordinary tests. The live app starts planning today, while the recorded comparison uses January 7, 2027.
-- [ ] Add two courses in **Materials & hours**, one with no papers. Set a day off and a fractional override. Verify the text preview, save availability, then request extraction in **Datesheet**.
-- [ ] Change and save an exam date in **Datesheet**. Add a topic, enter ratings and include a blank quiz, 0 and 60 in **Topics**. Change one study estimate and save.
-- [ ] Generate a plan. Check every topic's study hours, later revisions on two distinct days and one practice per course. Check daily limits and each course deadline.
-- [ ] Request a change in the comment box. Check the replacement and review report before approval. A failing draft should have approval disabled.
-- [ ] Mark work as completed or missed. Request a re-plan. Check that completed work stays in place. Try **Keep current**, then approve a replacement that passes review.
+- [ ] Add two cards in **Courses** from their outlines, one with no papers. Rename a topic in the card table. Confirm an abbreviated datesheet entry in **Datesheet**. Save usual hours and a day off in **Study Hours**.
+- [ ] Preview the datesheet and check that the dialog displays the filename and read status. Upload an unreadable replacement and check for a red preview button. A valid replacement or exam edit should show up in **Update Schedule** once a schedule is active.
+- [ ] Use the trash button in **Datesheet**. Check that the file and exam details clear, the illustrated empty state replaces the table, and the Agenda has no active schedule. Select a new datesheet and verify that complete dates can create a fresh schedule.
+- [ ] Edit an exam date in **Datesheet** and confirm it saves without a separate action. Enter ratings and include a blank quiz, 0 and 60 in **Courses**. Change one study estimate during setup.
+- [ ] After finishing setup, check that scheduling starts automatically. Verify every topic's study hours, revisions on two distinct days, practice per course, daily limits and exam deadlines.
+- [ ] Mark work as completed or missed and rename a course or topic. Open **Update Schedule** and check the count and before-and-after values. Apply the changes and verify completed sessions carry over. Delete a course and verify that its old check-ins are available in **Schedule History** after applying the update.
+- [ ] Try an infeasible update. Check that the failure appears in the dialog and the current schedule stays active. Check **Schedule History** under **Tools**.
 - [ ] Run a small live evaluation on one case. Compare the saved JSON with the exported CSV and reopen the result after refreshing.
 
 ## Optional Calendar check

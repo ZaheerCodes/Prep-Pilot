@@ -1,0 +1,88 @@
+.pp-courses-art {
+    background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20148%20120%22%3E%3Cellipse%20cx%3D%2274%22%20cy%3D%2263%22%20rx%3D%2256%22%20ry%3D%2252%22%20fill%3D%22%23eaf1ff%22/%3E%3Cpath%20d%3D%22M21%2082h12m-6-6v12m88-47h12m-6-6v12%22%20fill%3D%22none%22%20stroke%3D%22%237a9ad9%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22/%3E%3Crect%20x%3D%2243%22%20y%3D%2249%22%20width%3D%2267%22%20height%3D%2244%22%20rx%3D%228%22%20fill%3D%22%23d4e2fc%22/%3E%3Cpath%20d%3D%22M40%2040h23l7%208h25a7%207%200%200%201%207%207v28H43a7%207%200%200%201-7-7V44a4%204%200%200%201%204-4Z%22%20fill%3D%22white%22%20stroke%3D%22%232458c5%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M37%2076l8-18a5%205%200%200%201%204-3h58a4%204%200%200%201%204%205l-9%2023H43a6%206%200%200%201-6-7Z%22%20fill%3D%22%23f2f6ff%22%20stroke%3D%22%232458c5%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M56%2068h30M53%2075h18%22%20stroke%3D%22%23a4bde9%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E")
+        center / contain no-repeat;
+}
+
+.st-key-panel_courses [data-testid="stVerticalBlock"][class*="st-key-course_card_"] {
+    border-radius: .625rem;
+    padding: .9rem 1rem;
+}
+
+[class*="st-key-course_header_"] {
+    background: #eef4ff;
+    border: 1px solid #d6e3fa;
+    border-radius: .625rem;
+    padding: .65rem .85rem;
+}
+
+[class*="st-key-course_header_"] h3 {
+    color: #163d83;
+    margin: 0;
+}
+
+[class*="st-key-course_actions_"] button p,
+[class*="st-key-outline_picker_"] button p,
+.st-key-course_add_actions [class*="st-key-course_preview_failed_"] button p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.st-key-panel_courses [class*="st-key-course_actions_"] button,
+.st-key-course_add_actions [class*="st-key-course_preview_failed_"] button {
+    padding-inline: .65rem;
+}
+
+.st-key-panel_courses [class*="st-key-course_preview_failed_"] button {
+    color: #94252e;
+    border-color: #e2abb1;
+    background: #fcecee;
+}
+
+.st-key-panel_courses [class*="st-key-course_preview_failed_"] button:hover {
+    color: #811d30;
+    border-color: #b8505e;
+    background: #f9dfe3;
+}
+
+[class*="st-key-outline_picker_"] [data-testid="stFileUploaderDropzone"] {
+    background: transparent;
+    border: 0;
+    min-height: 0;
+    padding: 0;
+}
+
+[class*="st-key-outline_picker_"] :is([data-testid="stFileUploaderDropzoneInstructions"],
+                                    [data-testid="stFileChipName"]) {
+    display: none;
+}
+
+.st-key-panel_courses .st-key-outline_picker_add_outline [data-testid="stFileUploaderDropzone"] button {
+    color: white;
+    background: #2458c5;
+    border-color: #2458c5;
+    padding-inline: .75rem;
+}
+
+.st-key-panel_courses .st-key-outline_picker_add_outline [data-testid="stFileUploaderDropzone"] button:hover {
+    color: white;
+    background: #1b469f;
+}
+
+.st-key-outline_picker_add_outline [data-testid="stFileUploaderDropzone"] button[data-testid="stBaseButton-secondary"]::after {
+    content: "Add course";
+}
+
+[data-testid="stDialog"] .st-key-course_preview_text {
+    background: #f2f5fa;
+    border-color: #d8e1ee;
+    border-radius: .625rem;
+    scrollbar-gutter: stable;
+}
+
+.st-key-course_preview_text .pp-preview {
+    font-size: .875rem;
+}

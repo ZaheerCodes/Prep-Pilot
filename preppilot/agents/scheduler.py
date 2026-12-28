@@ -22,10 +22,14 @@ class Draft(Record):
 
 
 def topics(work: Workspace):
+    if work.task_ids is not None:
+        return {work.task_ids.topics[row.course][row.topic]: row for row in work.ranking}
     return {f"T{i}": row for i, row in enumerate(work.ranking, 1)}
 
 
 def exams(work: Workspace):
+    if work.task_ids is not None:
+        return {work.task_ids.courses[course.name]: course for course in work.verified.courses}
     return {f"P{i}": course for i, course in enumerate(work.verified.courses, 1)}
 
 

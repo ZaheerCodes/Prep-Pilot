@@ -1,0 +1,162 @@
+/* Keep the navigation column fixed even when Streamlit restores an old width
+   or applies its narrow-screen collapse behavior. */
+#stSidebar {
+    --sidebar-width: 224px;
+    box-sizing: border-box;
+    width: var(--sidebar-width) !important;
+    min-width: var(--sidebar-width) !important;
+    max-width: var(--sidebar-width) !important;
+    flex: 0 0 var(--sidebar-width);
+    transform: none;
+    transition: none;
+    box-shadow: none;
+    border-right: 1px solid #d8e1ee;
+}
+
+#stSidebar [data-testid="stSidebarHeader"],
+#stSidebar :has(> [data-testid="stSidebarResizeHandle"]),
+[data-testid="stExpandSidebarButton"] {
+    display: none;
+}
+
+/* Streamlit positions the main panel absolutely on narrow screens. Anchor it
+   to its own column so the persistent sidebar never covers it. */
+#stSidebar + :has(> #stMain) {
+    position: relative;
+}
+
+#stSidebar [data-testid="stSidebarContent"] {
+    padding-inline: .875rem;
+    scrollbar-gutter: auto;
+}
+
+#stSidebar [data-testid="stSidebarUserContent"] {
+    padding: 1.125rem 0 .875rem;
+}
+
+#stSidebar .st-key-sidebar_navigation {
+    min-height: calc(100dvh - 2rem);
+    gap: 1.25rem;
+}
+
+.st-key-sidebar_navigation > :has(> .st-key-sidebar_tools) {
+    margin-top: auto;
+}
+
+#stSidebar .st-key-sidebar_pages,
+#stSidebar .st-key-sidebar_tools {
+    gap: .5rem;
+}
+
+.st-key-sidebar_navigation .pp-brand {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    color: #172638;
+    font-size: 1.375rem;
+    font-weight: 730;
+    letter-spacing: -.025em;
+}
+
+.st-key-sidebar_navigation .pp-brand span {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: .5rem;
+    background: #2458c5;
+    color: #fff;
+    font-size: 1.125rem;
+}
+
+#stSidebar .pp-nav-label {
+    margin: 0;
+    padding: 0 0 .2rem .75rem;
+    color: #4f5f70;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .055em;
+    text-transform: uppercase;
+}
+
+#stSidebar .st-key-sidebar_navigation button {
+    display: flex;
+    justify-content: flex-start;
+    gap: .625rem;
+    width: 100%;
+    min-height: 2.625rem;
+    padding: .45rem .75rem;
+    border: 1px solid #d8e1ee;
+    border-radius: .5rem;
+    background: #fff;
+    color: #223850;
+}
+
+#stSidebar .st-key-sidebar_navigation button > div {
+    min-width: 0;
+    justify-content: flex-start;
+}
+
+#stSidebar .st-key-sidebar_navigation button p {
+    text-align: left;
+    font-weight: inherit;
+}
+
+#stSidebar .st-key-sidebar_navigation button:hover {
+    border-color: #a4bbdf;
+    background: #f2f6fe;
+    color: #133c86;
+}
+
+#stSidebar .st-key-sidebar_navigation button[data-testid="stBaseButton-primary"] {
+    border-color: #afc5ed;
+    background: #e8efff;
+    color: #133c86;
+    font-weight: 650;
+}
+
+#stSidebar .st-key-sidebar_navigation button:focus-visible {
+    outline: 2px solid #2458c5;
+    outline-offset: 1px;
+}
+
+.st-key-sidebar_navigation button::before {
+    content: "";
+    flex: 0 0 1.125rem;
+    height: 1.125rem;
+    background-color: currentColor;
+    mask: var(--sidebar-icon) center / contain no-repeat;
+}
+
+/* Original outline icons, drawn on a shared 24px grid. */
+.st-key-sidebar_icon_schedule {
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5.5' width='17' height='15' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3.5v4M16 3.5v4m-7 8 2 2 4-4'/%3E%3C/svg%3E");
+}
+
+.st-key-sidebar_icon_datesheet {
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 5a2 2 0 0 1 2-2H14l4.5 4.5V19a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2zM14 3v5h4.5M9 12h2m3 0h1.5M9 16h2m3 0h1.5'/%3E%3C/svg%3E");
+}
+
+.st-key-sidebar_icon_materials {
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2H10l2 2h6a2 2 0 0 1 2 2v2'/%3E%3Ccircle cx='17' cy='16.5' r='4.5'/%3E%3Cpath d='M17 14v2.5l1.5 1'/%3E%3C/svg%3E");
+}
+
+.st-key-sidebar_icon_topics {
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='5.5' cy='6' r='1.25'/%3E%3Ccircle cx='5.5' cy='12' r='1.25'/%3E%3Ccircle cx='5.5' cy='18' r='1.25'/%3E%3Cpath d='M10 6h10M10 12h8m-8 6h10'/%3E%3C/svg%3E");
+}
+
+.st-key-sidebar_icon_hours {
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
+
+.st-key-sidebar_icon_practice {
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='m10 8.5 5.5 3.5-5.5 3.5z'/%3E%3C/svg%3E");
+}
+
+.st-key-sidebar_icon_history {
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 10.2A8 8 0 1 1 6 17M4.5 5v5.2h5.2M12 8v4l2.8 1.8'/%3E%3C/svg%3E");
+}
+
+.st-key-sidebar_icon_evaluation {
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 4v15.5H20M8.5 16v-4m4 4V8m4 8V5.5'/%3E%3C/svg%3E");
+}

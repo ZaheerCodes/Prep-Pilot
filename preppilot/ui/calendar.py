@@ -56,10 +56,10 @@ def calendar_panel(plans, approved, work=None):
         scope, link = st.columns([3.3, 1.3], vertical_alignment="center")
         with scope:
             if allowed:
-                st.write(f"**Plan #{approved.id} / {len(eligible)} upcoming study days**")
+                st.write(f"**{len(eligible)} upcoming study days**")
                 st.caption("One all-day event and reminder per study day. Sync updates events for this workspace and removes obsolete upcoming entries.")
             else:
-                st.caption("Approve a personal plan to sync study days with Google Calendar.")
+                st.caption("An active personal schedule is required to sync study days.")
         with link:
             nav_button("Review in Schedule", "Schedule", "upcoming", key="calendar_schedule",
                        disabled=not allowed)
@@ -68,16 +68,16 @@ def calendar_panel(plans, approved, work=None):
         st.subheader("Last result")
         if outcome:
             version, when, totals = outcome
-            st.write(f"Plan #{version} / {when} / " + ", ".join(f"{count} {name}" for name, count in json.loads(totals).items()))
+            st.write(f"{when} / " + ", ".join(f"{count} {name}" for name, count in json.loads(totals).items()))
             if approved and approved.id != version:
-                st.caption("The current approved version is ready to sync.")
+                st.caption("The active schedule is ready to sync.")
         else:
             st.caption("No completed sync for this workspace.")
 
     with st.container(border=True, key="panel_calendar_action"):
         note, action = st.columns([4, 1.5], vertical_alignment="center")
         note.caption("Sync reconciles upcoming PrepPilot events for this workspace.")
-        if action.button("Sync approved plan", key=f"sync_{approved.id if approved else 'empty'}",
+        if action.button("Sync schedule", key=f"sync_{approved.id if approved else 'empty'}",
                          type="primary", disabled=not allowed or not connected):
             try:
                 totals = sync(st.session_state.calendar_client, plans, key, approved.id, day)

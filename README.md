@@ -19,7 +19,7 @@ Start the local application.
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8512
 ```
 
-Open [PrepPilot](http://127.0.0.1:8512). In **Practice**, choose **Open practice plan** to load a reviewed sample starting today. Approve it in **Schedule**, then select a session to check in. Calendar sync is available for approved personal plans. Generating a new draft uses Gemini.
+Open [PrepPilot](http://127.0.0.1:8512). In **Practice**, choose **Open practice schedule** to load a reviewed sample starting today. Select a session in **Schedule** to check in. Creating or updating a personal schedule uses Gemini.
 
 ## Use your own files
 
@@ -30,12 +30,11 @@ GEMINI_API_KEY=your_key_here
 GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
-1. Upload an exam file in **Datesheet** and one outline per named course in **Materials & hours**. Add past papers if available. Files can be PDF, PPTX, PNG or JPEG. Set usual hours and date overrides in **Materials & hours**, then select **Save availability**. Use zero for a day off.
-2. In **Datesheet**, preview the locally extracted text and select **Extract exam data** to send the text to Gemini. Review and save the exam dates and times.
-3. In **Topics**, verify the topics and rate each one from 1 (strongest) to 5 (weakest). Review optional quiz scores and study estimates, then select **Save topics**.
-4. In **Schedule**, select **Generate draft** and check the agenda and Reviewer report. Approve a passing plan, reject the draft or request changes.
-5. Switch between **Today** and **All dates** in the Schedule agenda. Select a due session to mark it. Use **Change plan inputs** to open the relevant editor. Save your edits and generate a replacement in Schedule. The draft review shows the changes and lets you keep the current plan or approve the replacement.
-6. In **Calendar sync**, select **Review in Schedule** to see the upcoming study days before syncing. Follow the [connection guide](docs/calendar.md) to configure OAuth.
+1. Select **Add course** in **Courses** and choose an outline. PrepPilot extracts the course name and topics into a card. Review or rename topics in its table and attach past papers if available. Files can be PDF, PPTX, PNG or JPEG.
+2. Select an exam file in **Datesheet**. PrepPilot extracts exam entries automatically and links unique exact name matches. Confirm shorter names against their course or enter dates manually. Review the dates and times in the table.
+3. In **Courses**, rate each topic from 1 (strongest) to 5 (weakest). Quiz scores and per-topic study estimates are optional. Set your usual availability and any date overrides in **Study Hours**.
+4. PrepPilot creates the first schedule after setup is complete and activates it after review. If scheduling fails, the review appears in a dialog. Calculated priorities are available in **Topics Priority** under **Tools**.
+5. Switch between **Today** and **All days** in the Agenda. Select a due session to mark it. After saving an edit or marking a missed session, open **Update Schedule** to review the changes. Apply them or discard them in the dialog. Your check-ins stay recorded.
 
 ## How the agents cooperate
 
