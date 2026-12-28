@@ -62,7 +62,8 @@ approved = next((row for row in versions if row.status == "approved"), None)
 baseline = approved.proposal.workspace_inputs(initial) if approved else initial
 revision, staged = 0, baseline
 sidebar()
-input_screen = state.page in ("Courses", "Datesheet")
+setup_pages = ("Datesheet", "Courses", "Study Hours")
+input_screen = state.page in setup_pages
 if state.page != "Schedule" and not input_screen:
     heading(state.page, *pages[state.page])
 if key and not recorded:
@@ -74,7 +75,6 @@ if key and not recorded:
             st.rerun()
         st.stop()
 setup = current_draft(staged)
-setup_pages = ("Datesheet", "Courses", "Study Hours")
 if (state.page in setup_pages and not recorded and not approved
         and state.get("workspace_notice") and setup_ready(staged, setup)):
     navigate("Schedule")
@@ -99,7 +99,7 @@ elif state.page == "Datesheet":
 elif state.page == "Courses":
     courses_view(plans, key, staged, approved, revision, setup, recorded=recorded, baseline=baseline)
 elif state.page == "Study Hours":
-    study_hours_view(plans, key, staged, approved, revision, setup, recorded=recorded)
+    study_hours_view(plans, key, staged, approved, revision, setup, recorded=recorded, baseline=baseline)
 elif state.page == "Topics Priority":
     topics_priority_view(staged, setup)
 elif state.page == "Schedule History":

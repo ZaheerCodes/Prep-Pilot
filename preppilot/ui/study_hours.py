@@ -1,73 +1,56 @@
 """Daily study availability and date-specific overrides."""
-from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
+from uuid import uuid4
 
 import streamlit as st
+from pydantic import TypeAdapter
 
+from preppilot.setup import DailyHours
+from preppilot.ui.input_board import InputBoard, input_component
 from preppilot.ui.layout import describe_error
 
-
-@dataclass
-class HoursEditor:
-    hours: float | None
-    overrides: dict[int, tuple[date, float]]
-    next_row: int
-
-    def add_override(self, start):
-        used = {day for day, _ in self.overrides.values()}
-        day = next(start + timedelta(days=offset) for offset in range(len(used) + 1)
-                   if start + timedelta(days=offset) not in used)
-        self.overrides[self.next_row] = (day, 0.0)
-        self.next_row += 1
+_availability = input_component("study_hours", "calendar")
+_daily = TypeAdapter(DailyHours)
 
 
-def study_hours_view(plans, key, work, approved, revision, draft, *, recorded=False):
+def read_availability(event, start, saved):
+    if event.get("hours") is None:
+        raise ValueError("Enter your usual study hours.")
+    hours = _daily.validate_python(event["hours"])
+    # Past overrides are hidden in the editor, but still belong to saved history.
+    overrides = {day: amount for day, amount in saved.items() if day < start}
+    for item in event["days"]:
+        day = date.fromisoformat(item["day"])
+        if day < start:
+            raise ValueError("Choose a date on or after the first available study day.")
+        if day in overrides:
+            raise ValueError("Choose a different date. Each date can appear only once.")
+        overrides[day] = _daily.validate_python(item["hours"])
+    return hours, overrides
+
+
+def study_hours_view(plans, key, work, approved, revision, draft, *, recorded=False, baseline=None):
+    board = InputBoard("study_hours", plans, key, work, approved, revision, baseline, recorded)
     start = max(draft.day, date.today()) if approved and not recorded else draft.day
-    prefix = f"study_hours:{key}:{approved.id if approved else 0}:{revision}"
-    editors = st.session_state.setdefault("availability_editors", {})
-    if key not in editors or editors[key][0] != prefix:
-        hours, overrides = draft.saved_availability or (None, {})
-        editors[key] = prefix, HoursEditor(hours, dict(enumerate(sorted(overrides.items()))), len(overrides))
-    editor = editors[key][1]
+    hours, overrides = draft.saved_availability or (None, {})
+    # A separate draft per session and input revision keeps edits local until Save.
+    token = st.session_state.setdefault("hours_session", uuid4().hex)
+    if board.event.get("action") == "save":
+        try:
+            updated_hours, days = read_availability(board.event, start, overrides)
+            if work and (updated_hours, days) != (work.usual_hours, work.overrides):
+                updated = work.model_copy(update={"usual_hours": updated_hours, "overrides": days})
+                plans.save_inputs(key, approved.id if approved else None, revision, updated)
+        except ValueError as error:
+            board.error(describe_error(error))
+        else:
+            draft.saved_availability = updated_hours, days
+            st.session_state.workspace_notice = "Study hours saved."
+            st.rerun()
 
-    with st.container(border=True, key="panel_availability"):
-        st.subheader("Daily availability", anchor=False)
-        editor.hours = st.number_input("Usual hours per day", min_value=0.0, max_value=24.0,
-                                       value=editor.hours, step=.5, key=f"{prefix}:hours", disabled=recorded)
-        st.caption("Set different hours for a specific date. Enter 0 for a day off.")
-        for index, (day, hours) in list(editor.overrides.items()):
-            if day < start:
-                continue
-            when, length, remove = st.columns([1.4, 1, .4], vertical_alignment="bottom")
-            day = when.date_input("Study date", day, min_value=start, key=f"{prefix}:day:{index}",
-                                  disabled=recorded)
-            hours = length.number_input("Hours", 0.0, 24.0, hours, step=.5, key=f"{prefix}:amount:{index}",
-                                        disabled=recorded)
-            editor.overrides[index] = day, hours
-            if not recorded:
-                remove.button("Remove", icon=":material/close:", key=f"{prefix}:remove:{index}",
-                              help=f"Remove override for {day:%d %b %Y}", on_click=editor.overrides.pop,
-                              args=(index,))
-        if recorded:
-            return
-        with st.container(horizontal=True, horizontal_alignment="distribute"):
-            st.button("Add override", icon=":material/add:", key=f"{prefix}:add", on_click=editor.add_override,
-                      args=(start,))
-            save = st.button("Save availability", type="primary", key="save_availability")
-        if save:
-            days = dict(editor.overrides.values())
-            if editor.hours is None:
-                st.error("Enter your usual study hours.")
-            elif len(days) != len(editor.overrides):
-                st.error("Choose each override date only once.")
-            else:
-                try:
-                    if work and (editor.hours, days) != (work.usual_hours, work.overrides):
-                        updated = work.model_copy(update={"usual_hours": editor.hours, "overrides": days})
-                        plans.save_inputs(key, approved.id if approved else None, revision, updated)
-                except ValueError as error:
-                    st.error(describe_error(error))
-                else:
-                    draft.saved_availability = editor.hours, days
-                    st.session_state.workspace_notice = "Study hours saved."
-                    st.rerun()
+    board.render(
+        _availability, today=(draft.day if recorded else date.today()).isoformat(),
+        start=start.isoformat(), hours=hours, draftKey=f"{token}:{key}", version=list(board.version),
+        days=[{"day": day.isoformat(), "hours": value}
+              for day, value in sorted(overrides.items()) if day >= start],
+    )
