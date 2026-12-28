@@ -1,39 +1,49 @@
-.stMainBlockContainer {max-width: 1090px; padding: 3.6rem 2rem 4rem;}
-.mast, .mast strong, .focus {display:flex; align-items:center; justify-content:space-between;}
-.mast {padding-bottom:16px; border-bottom:1px solid #dbe3f0;}
-.mast strong {gap:10px; font-size:23px; letter-spacing:-1px;}
-.mast span {font-size:13px; font-weight:600; color:#35569d; background:#e5edff; padding:6px 12px; border-radius:20px;}
-.focus {padding:24px 30px; border-radius:18px; color:#e4ebff; font-size:14px;
-  background:repeating-radial-gradient(circle at 64% 165%, transparent 0 21px,#ffffff0d 22px 23px),linear-gradient(110deg,#152f68,#305bd2);}
-.focus small {font-weight:700; letter-spacing:1.7px; color:#bbd6ff;}
-.focus h2,.focus b {display:block; color:white; font-size:30px; line-height:1.25; padding:5px 0; margin:0;}
-.focus div:last-child {text-align:right;}
-.ranking {overflow-x:auto; border:1px solid #dbe3f0; border-radius:16px; background:white;}
-.ranking table {border-collapse:collapse; width:100%; font-size:15px; font-variant-numeric:tabular-nums;}
-.ranking th,.ranking td {text-align:left; padding:12px 17px; border:0; white-space:nowrap;}
-.ranking th {background:#edf2fa; font-size:13px; color:#445775;}
-.ranking td {border-top:1px solid #edf1f7;}
-.ranking span,.ranking td:first-child {font-size:13px; color:#5c6c87;}
-.ranking b {color:#2854cb;}
-.ranking progress {display:block; width:76px; height:6px; accent-color:#2854cb;}
-@media(max-width:600px){
-  .stMainBlockContainer {padding-inline:1rem;}
-  .focus {padding:16px; gap:12px; flex-wrap:wrap;}
-  .focus div:last-child {text-align:left;}
-  .mast span {font-size:11px; padding:5px;}
-}
+.stMainBlockContainer {max-width:1320px; padding:1.5rem 2rem 3rem;}
+[data-testid="stHeader"] {background:transparent;}
+.stMainBlockContainer > [data-testid="stVerticalBlock"] {gap:.8rem;}
+[data-testid="stSidebar"] {border-right:1px solid #d8e1ee;}
+[data-testid="stSidebarContent"] {background:#fff;}
+[data-testid="stSidebarHeader"] {height:2.6rem; padding:.35rem 1rem 0;}
+[data-testid="stSidebarUserContent"] {padding-top:.4rem;}
+.pp-brand {display:flex; align-items:center; gap:11px; font-size:24px; font-weight:730; letter-spacing:-.6px; margin-bottom:.9rem;}
+.pp-brand span {display:grid; place-items:center; width:33px; height:33px; background:#2458c5; color:white; border-radius:8px; font-size:19px;}
+.pp-nav-label,.pp-eyebrow {color:#4f5f70; font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.055em; margin:.35rem 0 0;}
+.pp-nav-label {margin:1.15rem 0 .2rem;}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap:.42rem;}
+[data-testid="stSidebar"] [class*="st-key-menu_"] button {justify-content:flex-start; min-height:2.2rem; padding-left:.75rem;}
+[data-testid="stSidebar"] [class*="st-key-menu_"] button {display:flex;}
+[data-testid="stSidebar"] [class*="st-key-menu_"] button > div {width:100%; justify-content:flex-start;}
+[data-testid="stSidebar"] [class*="st-key-menu_"] button p {text-align:left;}
+[class*="st-key-menu_active_"] button {background:#e8efff; color:#133c86; font-weight:650;}
+.stMainBlockContainer h1 {font-size:2rem; letter-spacing:-.55px; padding:.05rem 0 .15rem;}
+.stMainBlockContainer h2 {font-size:1.25rem; padding:0 0 .2rem;}
+.stMainBlockContainer h3 {font-size:1.05rem; padding:0 0 .15rem;}
+.stMainBlockContainer [data-testid="stVerticalBlock"][class*="st-key-panel_"] {background:#fff; border-radius:12px;}
+.stMainBlockContainer [data-testid="stBaseButton-secondary"] {background:#fff; color:#163d83;}
+.stMainBlockContainer [data-testid="stBaseButton-secondary"]:disabled {color:#536376; background:#f2f5fa;}
+.stMainBlockContainer [data-testid="stDataFrame"] {border-radius:8px;}
+.st-key-panel_schedule_agenda [data-testid="stVerticalBlock"] {gap:.85rem;}
+.st-key-panel_schedule_agenda button[aria-pressed="true"] {background:#2458c5; color:#fff;}
+.pp-table {border:1px solid #d8e1ee; border-radius:8px; overflow:auto; background:white;}
+.pp-table table {border-collapse:collapse; width:100%; font-size:.86rem;}
+.pp-table th,.pp-table td {padding:.56rem .78rem; text-align:left; border:0;}
+.pp-table th {background:#e8efff; color:#133c86; font-weight:650;}
+.pp-table td {border-top:1px solid #e5ebf4; overflow-wrap:anywhere;}
+.pp-table td:first-child {font-weight:600;}
+.pp-table td.pp-empty {color:#4f5f70; font-weight:400;}
+.pp-badge {display:inline-block; font-size:.78rem; font-weight:640; line-height:1.2; padding:.35rem .6rem; border-radius:20px; max-width:100%;}
+.pp-grey {background:#eef2f7; color:#405468;} .pp-blue {background:#e8efff; color:#133c86;}
+.pp-green {background:#e7f5ed; color:#146347;} .pp-red {background:#fcecee; color:#94252e;}
+.pp-amber {background:#fff2db; color:#795017;}
+.pp-file {font-size:.87rem; font-weight:640; overflow-wrap:anywhere;}
+.pp-file small {display:block; color:#4f5f70; font-size:.8rem; font-weight:400;}
+[class*="st-key-file_error_"] {background:#fff5f5; border-radius:6px;}
+.pp-preview {white-space:pre-wrap; overflow-wrap:anywhere; margin:0; line-height:1.55;}
 
-.mast strong::before {content:"";width:28px;height:28px;background:#2854cb;
-  clip-path:polygon(0 41%,100% 0,58% 100%,46% 57%,85% 16%,40% 52%);}
-.welcome {padding:26px 30px; margin:4px 0 8px; gap:16px;}
-.welcome h1 {font-size:clamp(25px,3vw,34px); line-height:1.2; margin:6px 0 10px; padding:0; color:#fff;}
-.welcome .steps {padding:10px 15px; border:1px solid #ffffff45; border-radius:12px;
-  background:#ffffff12; font-weight:600; color:#fff;}
-.stMainBlockContainer [data-testid="stVerticalBlockBorderWrapper"] {border-radius:14px;}
-.stMainBlockContainer [role="tablist"] {gap:clamp(10px,3vw,36px);}
-.stMainBlockContainer [role="tab"] p {font-weight:600;}
-@media(max-width:780px) {
-  .welcome .steps {display:none;}
-  .welcome {padding:20px;}
-  .stMainBlockContainer [role="tab"] p {font-size:13px;}
+[class*="st-key-file_row_"],[class*="st-key-file_error_"] {border-top:1px solid #e4ebf5;padding:.38rem .25rem;}
+[class*="st-key-file_row_"] [data-testid="stVerticalBlock"],
+[class*="st-key-file_error_"] [data-testid="stVerticalBlock"] {gap:.3rem;}
+
+@media (max-width:700px) {
+    .stMainBlockContainer {padding:2.25rem 1rem 2rem;}
 }

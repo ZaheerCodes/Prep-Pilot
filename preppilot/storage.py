@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 
 from preppilot.models import RankingRequest, RankedTopic, Record
+from preppilot.services.documents import SourceText
 from preppilot.setup import DailyHours
 from preppilot.workflow.coordinator import Coordinator, Step
 
@@ -17,13 +18,14 @@ class Workspace(Record):
     papers: tuple[str, ...]
     steps: tuple[Step, ...]
     practice: bool = False
+    sources: tuple[SourceText, ...] = ()
 
     @classmethod
     def from_flow(cls, flow: Coordinator):
         if flow.verified is None:
             raise ValueError("Confirm your topics first.")
         return cls(
-            verified=flow.verified, ranking=flow.ranking, steps=flow.steps,
+            verified=flow.verified, ranking=flow.ranking, steps=flow.steps, sources=flow.sources,
             usual_hours=flow.setup.usual_hours, overrides=flow.setup.overrides,
             papers=[c.name for c in flow.setup.courses if c.past_papers],
         )
@@ -48,7 +50,7 @@ class Store:
             yield db
 
     def save(self, workspace: Workspace) -> int:
-        payload = workspace.model_dump_json()
+        payload = workspace.model_dump_json(exclude={"sources"} if not workspace.sources else None)
         courses = ", ".join(c.name for c in workspace.verified.courses)
         label = ("Practice / " if workspace.practice else "") + f"{workspace.verified.as_of} / {courses}"
         with self.connection() as db:

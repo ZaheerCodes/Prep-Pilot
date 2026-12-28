@@ -42,70 +42,92 @@ class SetupTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 Document(name=name, content=content)
 
-    def test_upload_flow(self):
+
+    def test_upload_checks_and_retry_in_place(self):
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
-
-        def click(label):
-            next(b for b in app.button if b.label == label).click().run()
-            self.assertFalse(app.exception)
-
-        click("Read my files")
-        self.assertEqual(len(app.error), 4)
-        click("Add course")
+        app.button(key="nav_Datesheet").click().run()
+        self.assertTrue(app.button(key="extract").disabled)
+        app.file_uploader(key="datesheet:None:0:0:datesheet:0").upload(
+            "datesheet.pdf", (CASE / "files/datesheet.pdf").read_bytes(), "application/pdf").run()
+        app.button(key="datesheet:None:0:0:preview:datesheet").click().run()
+        self.assertIn("datesheet.pdf", app.subheader.values)
+        next(b for b in app.button if b.label == "Close preview").click().run()
+        app.button(key="nav_Materials & hours").click().run()
+        app.button(key="add_course").click().run()
         self.assertEqual(len(app.text_input), 2)
-        click("Remove")
-        click("Add date")
-        click("Add date")
-        app.date_input[1].set_value(app.date_input[0].value)
-        click("Read my files")
-        self.assertIn("Choose each date only once.", app.error.values)
-        click("Remove date")
-        app.text_input[0].set_value("Operating Systems")
-        app.number_input[0].set_value(3.5)
-        for key, filename in [("datesheet", "datesheet.pdf"), ("outline_1", "os-outline.pdf")]:
-            file = CASE / "files" / filename
-            app.file_uploader(key=key).upload(filename, file.read_bytes(), "application/pdf")
-        click("Read my files")
-        self.assertFalse(app.error)
-        self.assertIn("Paging", app.session_state.flow.sources[1].text)
-        self.assertEqual(app.session_state.flow.setup.usual_hours, 3.5)
-        self.assertEqual(app.session_state.flow.setup.courses[0].name, "Operating Systems")
+        app.button(key="materials:None:0:0:remove:1").click().run()
+        app.button(key="materials:None:0:0:add_day").click().run()
+        app.button(key="materials:None:0:0:add_day").click().run()
+        app.date_input[1].set_value(app.date_input[0].value).run()
+        app.number_input(key="materials:None:0:0:hours").set_value(3.5).run()
+        app.button(key="save_availability").click().run()
+        self.assertTrue(any("Choose each override date only once." in item.value for item in app.error))
+        app.button(key="materials:None:0:0:drop:1").click().run()
+        app.button(key="save_availability").click().run()
+        app.text_input(key="materials:None:0:0:name:0").set_value("Operating Systems").run()
+        app.file_uploader(key="materials:None:0:0:outline_0:0").upload(
+            "broken.pdf", b"bad", "application/pdf").run()
+        self.assertTrue(app.session_state.setup_drafts[None].files["outline_0"][0].error)
+        app.button(key="nav_Datesheet").click().run()
+        self.assertTrue(app.button(key="extract").disabled)
+        draft = app.session_state.setup_drafts[None]
+        self.assertIn("Operating Systems", draft.files["datesheet"][0].text)
+        self.assertEqual(draft.saved_availability[0], 3.5)
+        app.button(key="nav_Materials & hours").click().run()
+        app.file_uploader(key="materials:None:0:0:outline_0:0").upload(
+            "os-outline.pdf", (CASE / "files/os-outline.pdf").read_bytes(), "application/pdf").run()
+        with patch("preppilot.ui.setup.read_text", side_effect=AssertionError("Original file reprocessed")):
+            app.button(key="nav_Datesheet").click().run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.button(key="extract").disabled)
 
-    @patch("preppilot.ui.setup.date")
-    def test_uploaded_case_to_edited_hours(self, clock):
-        clock.today.return_value = date(2027, 1, 7)
+    def test_uploaded_case_to_edited_hours(self):
+        from preppilot.plans import Plans
+        from preppilot.storage import Store
+        from os import environ
+
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
-        next(b for b in app.button if b.label == "Add course").click().run()
+        app.session_state.setup_drafts[None].day = date(2027, 1, 7)
+        app.button(key="nav_Materials & hours").click().run()
+        app.button(key="add_course").click().run()
         case = load_case(CASE)
-        app.number_input[0].set_value(case.usual_hours)
-        files = {"datesheet": case.datesheet}
+        app.number_input(key="materials:None:0:0:hours").set_value(case.usual_hours).run()
+        app.button(key="save_availability").click().run()
         for i, course in enumerate(case.courses):
-            app.text_input[i].set_value(course.name)
-            files[f"outline_{i}"] = course.outline
-            if course.past_papers:
-                files[f"papers_{i}"] = course.past_papers[0]
-        for key, file in files.items():
-            app.file_uploader(key=key).upload(file.name, file.content, "application/pdf")
-        next(b for b in app.button if b.label == "Read my files").click().run()
+            app.text_input(key=f"materials:None:0:0:name:{i}").set_value(course.name).run()
+            app.file_uploader(key=f"materials:None:0:0:outline_{i}:0").upload(
+                course.outline.name, course.outline.content, "application/pdf").run()
+            for paper in course.past_papers:
+                app.file_uploader(key=f"materials:None:0:0:papers_{i}:0").upload(
+                    paper.name, paper.content, "application/pdf").run()
+        app.button(key="nav_Datesheet").click().run()
+        app.file_uploader(key="datesheet:None:0:0:datesheet:0").upload(
+            case.datesheet.name, case.datesheet.content, "application/pdf").run()
         record = json.loads((ROOT / "examples/TC001-run.json").read_text())
+        with patch("preppilot.ui.setup.Gemini", return_value=lambda _: record["raw_responses"][0]):
+            app.button(key="extract").click().run()
+        self.assertFalse(app.exception)
+        self.assertTrue(app.button(key="open_topics").disabled)
+        app.button(key="save_exams").click().run()
+        app.button(key="open_topics").click().run()
 
         def fill_ratings(frame, **kwargs):
-            frame["rating"] = 3
-            return frame
+            return frame.assign(rating=3, hours_override=1.5)
 
-        with patch("preppilot.ui.reader.Gemini", return_value=lambda _: record["raw_responses"][0]), \
-             patch("preppilot.ui.reader.st.data_editor", side_effect=fill_ratings):
-            next(b for b in app.button if "with Gemini" in b.label).click().run()
+        with patch("preppilot.ui.reader.st.data_editor", side_effect=fill_ratings):
             app.button(key="verify").click().run()
-            self.assertFalse(app.exception)
-            self.assertEqual(len(app.session_state.flow.ranking), 5)
-            app.number_input(key="estimate_0").set_value(1.5)
-            next(b for b in app.button if b.label == "Save study hours").click().run()
-            self.assertFalse(app.exception)
-            self.assertEqual(app.session_state.flow.ranking[0].hours, 1.5)
-            app.number_input[0].set_value(5.0).run()
-            self.assertFalse(app.exception)
-            self.assertEqual(app.session_state.flow.setup.usual_hours, 5.0)
-            self.assertEqual(app.session_state.flow.ranking[0].hours, 1.5)
-            app.text_input[0].set_value("Different course").run()
-            self.assertNotIn("flow", app.session_state)
+        self.assertFalse(app.exception)
+        key = app.session_state.workspace
+        app.button(key="nav_Materials & hours").click().run()
+        app.number_input(key=f"materials:{key}:0:0:hours").set_value(5.0).run()
+        app.button(key="save_availability").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state.workspace, key)
+        plans = Plans(Store(Path(environ["PREPPILOT_DB"])))
+        revision, work = plans.inputs(key, None, plans.store.load(key))
+        self.assertEqual(revision, 1)
+        self.assertEqual(work.usual_hours, 5.0)
+        self.assertEqual(work.ranking[0].hours, 1.5)
+        reopened = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
+        reopened.button(key="nav_Datesheet").click().run()
+        self.assertTrue(any(b.label == "Preview text" for b in reopened.button))

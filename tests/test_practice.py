@@ -10,6 +10,7 @@ from preppilot.plans import Plans
 from preppilot.practice import practice_draft
 from preppilot.services.calendar import events_for
 from preppilot.storage import Store
+from tests.test_ui import select_agenda_row
 
 
 class PracticeTests(unittest.TestCase):
@@ -36,14 +37,23 @@ class PracticeTests(unittest.TestCase):
         with patch.dict("os.environ", PREPPILOT_DB=str(self.store.path)), patch(
                 "preppilot.services.gemini.Gemini.__call__") as model:
             app = AppTest.from_file(str(root / "app.py"), default_timeout=20).run()
+            app.button(key="nav_Practice").click().run()
             app.button(key="open_practice").click().run()
             self.assertFalse(app.exception)
-            self.assertEqual(app.session_state.navigation, "Saved work")
+            self.assertEqual(app.session_state.page, "Schedule")
             app.button(key="plan_approve").click().run()
             self.assertFalse(app.exception)
+            select_agenda_row(app, 0)
             next(b for b in app.button if b.label == "Studied").click().run()
             self.assertFalse(app.exception)
             plans = Plans(self.store)
             approved = plans.current(app.session_state.workspace)
             self.assertIn("Studied", plans.progress(approved.id).values())
+            app.button(key="nav_Calendar sync").click().run()
+            self.assertTrue(app.button(key=f"sync_{approved.id}").disabled)
+            app.selectbox(key="workspace_pick").set_value("new").run()
+            self.assertIsNone(app.session_state.workspace)
+            app.selectbox(key="workspace_pick").set_value(approved.workspace).run()
+            self.assertEqual(app.session_state.workspace, approved.workspace)
+            self.assertTrue(app.button(key=f"sync_{approved.id}").disabled)
             model.assert_not_called()

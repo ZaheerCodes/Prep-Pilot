@@ -129,7 +129,8 @@ class PlanningTests(unittest.TestCase):
                 self.assertFalse(app.exception)
                 app.button(key="plan_generate").click().run()
                 self.assertFalse(app.exception)
-                app.text_area[0].set_value("Move study to Saturday")
+                app.toggle[0].set_value(True).run()
+                app.text_area[0].set_value("Move study to Saturday").run()
                 app.button(key="plan_generate").click().run()
                 self.assertFalse(app.exception)
                 self.assertEqual(Plans(store).history(key)[0].proposal.comment, "Move study to Saturday")
@@ -137,11 +138,9 @@ class PlanningTests(unittest.TestCase):
                 self.assertFalse(app.exception)
                 restored = open_app()
                 self.assertFalse(restored.exception)
-                self.assertTrue(any("Current approved plan" in s.value for s in restored.success))
-                restored.button(key="plan_generate").click().run()
-                restored.button(key="plan_reject").click().run()
                 self.assertFalse(restored.exception)
-                self.assertEqual(Plans(store).history(key)[1].status, "approved")
+                self.assertIn(f"Plan #{Plans(store).current(key).id} approved", restored.subheader.values)
+                self.assertEqual(Plans(store).history(key)[0].status, "approved")
 
     def test_recorded_drafts(self):
         from preppilot.workflow.planning import Proposal

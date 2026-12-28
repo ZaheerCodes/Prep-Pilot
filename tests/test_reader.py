@@ -11,6 +11,7 @@ from preppilot.agents.reader import read_documents
 from preppilot.research import load_case
 from preppilot.workflow.coordinator import Coordinator
 from preppilot.services.documents import extract_sources
+from preppilot.ui.setup import SetupDraft
 
 
 class ReaderTests(unittest.TestCase):
@@ -59,16 +60,18 @@ class ReaderTests(unittest.TestCase):
     def test_review_screen_and_missing_rating(self):
         root = Path(__file__).resolve().parents[1]
         app = AppTest.from_file(str(root / "app.py"), default_timeout=15)
-        app.session_state.flow = Coordinator(load_case(root / "docs/research/TC001"))
-        app.session_state.flow.prepare()
-        setup_patch = patch("preppilot.ui.setup.setup_form", return_value=None)
-        setup_patch.start()
-        self.addCleanup(setup_patch.stop)
+
+        flow = Coordinator(load_case(root / "docs/research/TC001"))
+        flow.extract(lambda _: self.reply)
+        draft = SetupDraft(day=flow.setup.as_of, flow=flow,
+                           saved_availability=(flow.setup.usual_hours, flow.setup.overrides),
+                           exams={"Operating Systems": (flow.setup.as_of, None),
+                                  "Database Systems": (flow.setup.as_of, None)}, exams_confirmed=True)
+        app.session_state.setup_drafts = {None: draft}
         app.run()
-        with patch("preppilot.ui.reader.Gemini", return_value=lambda _: self.reply):
-            next(b for b in app.button if "with Gemini" in b.label).click().run()
+        app.button(key="nav_Topics").click().run()
         self.assertFalse(app.exception)
-        self.assertGreaterEqual(len(app.dataframe), 3)
+        self.assertEqual(len(app.dataframe), 1)
         app.button(key="verify").click().run()
         self.assertFalse(app.exception)
         self.assertTrue(app.error)

@@ -38,7 +38,7 @@ def events_for(plans: Plans, key: int, version: int, today: date):
     approved = plans.current(key)
     if not approved or approved.id != version:
         raise ValueError("Only the current approved plan can be synced.")
-    work = approved.proposal.change.work if approved.proposal.change else plans.store.load(key)
+    work = approved.proposal.workspace_inputs(plans.store.load(key))
     if work.practice:
         raise ValueError("Practice plans stay on this computer.")
     days = defaultdict(list)

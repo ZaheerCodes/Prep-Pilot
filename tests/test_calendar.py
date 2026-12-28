@@ -120,11 +120,18 @@ class CalendarTests(unittest.TestCase):
         with patch.dict("os.environ", config), patch("preppilot.ui.calendar.connect",
                                                     return_value=self.client):
             app = AppTest.from_file(str(root / "app.py"), default_timeout=20).run()
+            app.button(key="nav_Calendar sync").click().run()
+            app.button(key="calendar_schedule").click().run()
+            self.assertEqual(app.session_state.schedule_mode, "upcoming")
+            self.assertFalse(app.exception)
+            self.client.get.assert_not_called()
+            app.button(key="back_calendar").click().run()
             next(b for b in app.button if b.label == "Connect Google Calendar").click().run()
             self.assertFalse(app.exception)
             self.client.post.assert_not_called()
             app.button(key=f"sync_{self.version}").click().run()
             self.assertFalse(app.exception)
             self.client.get.assert_called_once()
+            self.assertFalse(app.exception)
             next(b for b in app.button if b.label == "Disconnect Calendar").click().run()
             self.client.close.assert_called_once()

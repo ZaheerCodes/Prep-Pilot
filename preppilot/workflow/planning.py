@@ -25,6 +25,11 @@ class Proposal(Record):
     rounds: tuple[Round, ...]
     comment: str
     change: Change | None = None
+    inputs: Workspace | None = None
+    input_revision: int | None = None
+
+    def workspace_inputs(self, initial: Workspace) -> Workspace:
+        return self.change.work if self.change else (self.inputs or initial)
 
     @property
     def final(self) -> Round:

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -11,6 +11,7 @@ from preppilot.storage import Store
 from preppilot.workflow.planning import generate_plan
 from preppilot.workflow.replanning import prepare_change
 from tests.test_planning import feasible, valid
+from tests.test_ui import select_agenda_row
 
 
 class ReplanTests(unittest.TestCase):
@@ -67,31 +68,80 @@ class ReplanTests(unittest.TestCase):
         self.assertFalse(result.final.report.passed)
         self.assertTrue(any("Move missed" in s for s in result.final.report.issues))
 
-    def test_today_and_replan_ui(self):
+    def test_agenda_and_replacement_ui(self):
         root = Path(__file__).resolve().parents[1]
+
         class Day(date):
             @classmethod
             def today(cls):
                 return date(2027, 1, 9)
 
         with patch.dict("os.environ", PREPPILOT_DB=str(self.plans.store.path)), patch(
-            "preppilot.ui.today.date", Day
-        ), patch("preppilot.ui.planning.date", Day), patch("preppilot.ui.replanning.date", Day):
+            "preppilot.ui.planning.date", Day
+        ), patch("preppilot.ui.setup.date", Day):
             app = AppTest.from_file(str(root / "app.py"), default_timeout=20).run()
             self.assertFalse(app.exception)
-            self.assertTrue(any("Missed" in w.value for w in app.warning))
-            next(b for b in app.button if b.label == "Studied").click().run()
+            self.assertTrue(app.warning)
+            select_agenda_row(app, 0)
+            app.button(key=f"mark:{self.base}:Studied").click().run()
             self.assertFalse(app.exception)
             self.assertEqual(self.plans.progress(self.base)[self.missed], "Studied")
-            next(b for b in app.button if b.label == "Not studied").click().run()
+            self.assertEqual(app.dataframe[0].value["Progress"].tolist(), ["Studied", "Pending"])
+            app.button_group(key=f"agenda_scope:{self.key}").set_value("All dates").run()
+            app.button_group(key=f"agenda_scope:{self.key}").set_value("Today").run()
+            app.button(key=f"mark:{self.base}:Not studied").click().run()
             self.assertEqual(self.plans.progress(self.base)[self.missed], "Not studied")
-            self.replacement()
-            app.run()
+            app.button(key="schedule_inputs").click().run()
+            app.button(key="schedule_exams").click().run()
+            editor = app.data_editor[0]
+            app.session_state[editor.key] = {"edited_rows": {0: {"Exam date": "2027-01-14"}},
+                                             "added_rows": [], "deleted_rows": []}
+            app.button(key="save_exams").click().run()
             self.assertFalse(app.exception)
-            self.assertTrue(any(b.label == "Approve new" for b in app.button))
-            app.button(key="plan_approve").click().run()
-            self.assertFalse(app.exception)
-            self.assertNotEqual(self.plans.current(self.key).id, self.base)
+            revision, staged = self.plans.inputs(self.key, self.plans.current(self.key), self.work)
+            self.assertEqual(revision, 1)
+            self.assertEqual(staged.verified.courses[0].exam_date, date(2027, 1, 14))
+            self.assertEqual(self.plans.active_work(self.key), self.work)
+            app.button(key="nav_Schedule").click().run()
+            app.button(key="schedule_inputs").click().run()
+            self.assertTrue(any("Exam details saved" in item.value for item in app.info))
+            sessions = []
+            for block in valid().sessions[1:]:
+                if block.task == self.missed.task:
+                    block = block.model_copy(update={"day": block.day + timedelta(days=2)})
+                sessions.append(block)
+
+            def scheduler(_):
+                return Draft(sessions=sessions).model_dump_json()
+
+            with patch("preppilot.ui.planning.Gemini", return_value=scheduler):
+                app.button(key="replan_generate").click().run()
+                self.assertFalse(app.exception)
+                self.assertIn("Draft changes", app.subheader.values)
+                app.button(key="replan_reject").click().run()
+                self.assertEqual(self.plans.current(self.key).id, self.base)
+                app.button(key="replan_generate").click().run()
+                self.assertFalse(app.exception)
+                app.button(key="replan_approve").click().run()
+                self.assertFalse(app.exception)
+            active = self.plans.current(self.key)
+            self.assertNotEqual(active.id, self.base)
+            self.assertEqual(self.plans.progress(active.id), {self.done: "Studied"})
+
+    def test_staged_inputs_are_scoped_and_invalidate_a_pending_review(self):
+        self.plans.save_inputs(self.key, self.base, 0, self.change.work)
+        published = self.plans.current(self.key)
+        reopened = Plans(Store(self.plans.store.path))
+        self.assertEqual(reopened.inputs(self.key, published, self.work), (1, self.change.work))
+        with self.assertRaisesRegex(ValueError, "inputs changed"):
+            reopened.save_inputs(self.key, self.base, 0, self.work)
+        proposal = generate_plan(self.work, lambda _: Draft(sessions=[]).model_dump_json(), change=self.change)
+        proposal = proposal.model_copy(update={"input_revision": 1})
+        version = reopened.save(self.key, proposal)
+        reopened.save_inputs(self.key, self.base, 1, self.work)
+        with self.assertRaisesRegex(ValueError, "Saved inputs changed"):
+            reopened.decide(self.key, version, True)
+        self.assertEqual(reopened.current(self.key).id, self.base)
 
     def test_recorded_replan(self):
         import json

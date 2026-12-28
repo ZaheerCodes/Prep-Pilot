@@ -104,6 +104,7 @@ class EvaluationTests(unittest.TestCase):
         with patch.dict("os.environ", PREPPILOT_DB=str(self.store.path)):
             app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
             self.assertFalse(app.exception)
+            app.button(key="nav_Evaluation").click().run()
             app.multiselect[0].set_value(["I02"])
             app.button(key="run_tests").click().run()
             self.assertFalse(app.exception)

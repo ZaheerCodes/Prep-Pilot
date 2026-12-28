@@ -19,7 +19,7 @@ Start the local application.
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8512
 ```
 
-Open [PrepPilot](http://127.0.0.1:8512). In **Setup**, choose **Open practice draft** to load a reviewed sample starting today. Review the draft, approve it, then mark today's work. The practice plan stays local and cannot be synced to Calendar. Requesting changes or a new plan uses Gemini.
+Open [PrepPilot](http://127.0.0.1:8512). In **Practice**, choose **Open practice plan** to load a reviewed sample starting today. Approve it in **Schedule**, then select a session to check in. Calendar sync is available for approved personal plans. Generating a new draft uses Gemini.
 
 ## Use your own files
 
@@ -30,12 +30,12 @@ GEMINI_API_KEY=your_key_here
 GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
-1. **Setup** accepts one datesheet and an outline per course. Tag each course by name. Add past papers if available. Enter usual hours and any date-specific limits. Use zero for a day off.
-2. **Read my files** extracts text locally from PDF, PPTX, PNG and JPEG files. Check the preview before sending text to Gemini. Correct exam details and topics, then rate each topic from 1 (strongest) to 5 (weakest).
-3. **Confirm and rank** shows priorities and editable hour estimates. Open **Saved work** and select the confirmed setup.
-4. **Generate plan** requests a schedule. Check the daily blocks and Reviewer report. Approve a passing plan, reject it or describe the changes you want.
-5. **Today** records progress on an approved plan. Mark missed work, change future availability, update exam dates or enter new quiz scores. Request a replacement and compare the two plans before approving.
-6. **Google Calendar** is optional. Follow the [connection guide](docs/calendar.md) to configure OAuth. Sync is a separate action after approval.
+1. Upload an exam file in **Datesheet** and one outline per named course in **Materials & hours**. Add past papers if available. Files can be PDF, PPTX, PNG or JPEG. Set usual hours and date overrides in **Materials & hours**, then select **Save availability**. Use zero for a day off.
+2. In **Datesheet**, preview the locally extracted text and select **Extract exam data** to send the text to Gemini. Review and save the exam dates and times.
+3. In **Topics**, verify the topics and rate each one from 1 (strongest) to 5 (weakest). Review optional quiz scores and study estimates, then select **Save topics**.
+4. In **Schedule**, select **Generate draft** and check the agenda and Reviewer report. Approve a passing plan, reject the draft or request changes.
+5. Switch between **Today** and **All dates** in the Schedule agenda. Select a due session to mark it. Use **Change plan inputs** to open the relevant editor. Save your edits and generate a replacement in Schedule. The draft review shows the changes and lets you keep the current plan or approve the replacement.
+6. In **Calendar sync**, select **Review in Schedule** to see the upcoming study days before syncing. Follow the [connection guide](docs/calendar.md) to configure OAuth.
 
 ## How the agents cooperate
 
@@ -56,7 +56,7 @@ The workflow uses Python, Pydantic, Streamlit and SQLite. PyMuPDF, python-pptx a
 - [Experiment protocol and metrics](docs/research/EVALUATION.md)
 - [Recorded four-configuration pilot](examples/evaluation-pilot.json)
 
-**Try sample data** lets you change ratings and study the recorded plans offline. **Evaluation** compares four configurations, stores individual results and exports CSV and JSON. The bundled scenarios vary one synthetic source set. Use independently prepared cases for the paper.
+**Practice** opens read-only recordings in Schedule and Topics. **Evaluation** compares four configurations, stores individual results and exports CSV and JSON. The bundled scenarios vary one synthetic source set. Use independently prepared cases for the paper.
 
 Run the automated suite from the repository root. The tests use local fixtures and temporary databases. They do not require live Gemini or Calendar access.
 
@@ -66,7 +66,7 @@ Run the automated suite from the repository root. The tests use local fixtures a
 
 ## Data and limitations
 
-This is a single-student application for a trusted local machine. Verified inputs, plans, progress and research records are stored in `data/preppilot.sqlite`. Keep `.env`, calendar credentials, personal documents and the database out of Git.
+This is a single-student application for a trusted local machine. Extracted source text, saved inputs, plans, progress and research records are stored in `data/preppilot.sqlite`. Keep `.env`, calendar credentials, personal documents and the database out of Git.
 
 Live actions send relevant data to Google. Extraction includes document text, file names and course tags. Scheduling uses the study inputs and requested changes. Live evaluation may send reference answers to a separate judge. Calendar sync shares approved daily event details. Use only data you have permission to share. Model calls can consume quota and incur charges.
 

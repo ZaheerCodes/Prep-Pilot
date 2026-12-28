@@ -22,7 +22,8 @@ class Change(Record):
 
 
 def prepare_change(base: int, work: Workspace, marks: dict[Session, Status], today: date,
-                   *, hours=None, overrides=None, dates=None, quizzes=None) -> Change:
+                   *, hours=None, overrides=None, dates=None, times=None, quizzes=None,
+                   replace_overrides=False) -> Change:
     start = max(work.verified.as_of, today)
     completed = tuple(s for s, status in marks.items() if status == "Studied")
     missed = tuple(s for s, status in marks.items() if status == "Not studied")
@@ -34,6 +35,10 @@ def prepare_change(base: int, work: Workspace, marks: dict[Session, Status], tod
         if new_date != course["exam_date"]:
             triggers.append(f"{name} exam moved to {new_date}")
             course["exam_date"] = new_date
+        new_time = (times or {}).get(name, course["exam_time"])
+        if new_time != course["exam_time"]:
+            triggers.append(f"Updated exam start time for {name}")
+            course["exam_time"] = new_time
         for topic in course["topics"]:
             key = (name, topic["name"])
             score = (quizzes or {}).get(key, topic["quiz_score"])
@@ -42,7 +47,7 @@ def prepare_change(base: int, work: Workspace, marks: dict[Session, Status], tod
                 topic["quiz_score"] = score
     verified = RankingRequest.model_validate(request)
     hours = work.usual_hours if hours is None else hours
-    changes = dict(work.overrides)
+    changes = {} if replace_overrides else dict(work.overrides)
     changes.update(overrides or {})
     if hours != work.usual_hours or changes != work.overrides:
         triggers.append("Study availability changed")
@@ -56,10 +61,10 @@ def prepare_change(base: int, work: Workspace, marks: dict[Session, Status], tod
     for course in verified.courses:
         for row in rank_topics(RankingRequest(as_of=min(start, course.exam_date), courses=[course])):
             rows[row.course, row.topic] = row
-    revised = Workspace(
-        verified=verified, ranking=[rows[r.course, r.topic] for r in work.ranking],
-        usual_hours=hours, overrides=changes, papers=work.papers, steps=work.steps, practice=work.practice,
-    )
+    revised = Workspace.model_validate(work.model_dump() | {
+        "verified": verified, "ranking": [rows[r.course, r.topic] for r in work.ranking],
+        "usual_hours": hours, "overrides": changes,
+    })
     return Change(base=base, work=revised, start=start, completed=completed, missed=missed,
                   triggers=triggers or ["Student requested a new schedule"])
 
