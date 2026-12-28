@@ -64,7 +64,8 @@ approved = next((row for row in versions if row.status == "approved"), None)
 baseline = approved.proposal.workspace_inputs(initial) if approved else initial
 revision, staged = 0, baseline
 sidebar()
-heading(state.page, *pages[state.page])
+if state.page != "Schedule":
+    heading(state.page, *pages[state.page])
 if key and not recorded:
     try:
         revision, staged = plans.inputs(key, approved, baseline)
@@ -89,10 +90,11 @@ if state.page != "Schedule" or recorded:
     workspace_feedback()
 
 if state.page == "Schedule":
-    if recorded:
-        recorded_schedule(key, example, baseline, original)
-    else:
-        schedule_view(plans, key, baseline if approved else staged, approved, revision, versions, setup)
+    with st.container(key="schedule_screen", gap=None):
+        if recorded:
+            recorded_schedule(key, example, baseline, original)
+        else:
+            schedule_view(plans, key, baseline, staged, approved, revision, versions, setup)
 elif state.page == "Datesheet":
     datesheet_view(plans, key, staged, approved, revision, setup, recorded=recorded)
 elif state.page == "Courses":
@@ -112,5 +114,5 @@ if not recorded and staged is None and state.page in setup_pages:
     extract_setup(setup)
     complete_setup(store, setup)
 
-if approved and not recorded:
+if approved and not recorded and state.page != "Schedule":
     schedule_update_action(plans, approved, baseline, staged, revision)

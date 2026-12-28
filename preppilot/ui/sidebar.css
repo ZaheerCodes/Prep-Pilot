@@ -1,7 +1,7 @@
 /* Keep the navigation column fixed even when Streamlit restores an old width
    or applies its narrow-screen collapse behavior. */
 #stSidebar {
-    --sidebar-width: 224px;
+    --sidebar-width: 225px;
     box-sizing: border-box;
     width: var(--sidebar-width) !important;
     min-width: var(--sidebar-width) !important;
@@ -10,7 +10,7 @@
     transform: none;
     transition: none;
     box-shadow: none;
-    border-right: 1px solid #d8e1ee;
+    border-right: 1px solid #e2e8e3;
 }
 
 #stSidebar [data-testid="stSidebarHeader"],
@@ -26,123 +26,112 @@
 }
 
 #stSidebar [data-testid="stSidebarContent"] {
-    padding-inline: var(--pp-edge-padding);
+    padding-inline: 16px;
     scrollbar-gutter: auto;
+    background: #fff;
 }
-
-#stSidebar [data-testid="stSidebarUserContent"] {
-    padding: 1.125rem 0 var(--pp-edge-padding);
-}
-
+#stSidebar [data-testid="stSidebarUserContent"] {padding: 0;}
 #stSidebar .st-key-sidebar_navigation {
-    min-height: calc(100dvh - 2rem);
-    gap: 1.25rem;
+    box-sizing: border-box;
+    padding: 42px 0 30px;
+    min-height: 100dvh;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    gap: 45px;
 }
+#stSidebar .st-key-sidebar_navigation > :has(.st-key-sidebar_tools),
+#stSidebar .st-key-sidebar_tools {margin-top: auto;}
+#stSidebar .st-key-sidebar_pages {gap: 7px;}
+#stSidebar .st-key-sidebar_tools {gap: 2px;}
 
-.st-key-sidebar_navigation > :has(> .st-key-sidebar_tools) {
-    margin-top: auto;
-}
-
-#stSidebar .st-key-sidebar_pages,
-#stSidebar .st-key-sidebar_tools {
-    gap: .5rem;
-}
-
-.st-key-sidebar_navigation .pp-brand {
+#stSidebar .pp-brand {
     display: flex;
     align-items: center;
-    gap: .625rem;
-    color: #172638;
-    font-size: 1.375rem;
-    font-weight: 730;
-    letter-spacing: -.025em;
+    gap: 10px;
+    margin-left: 11px;
+    font: 700 25px/1.4 "Segoe UI", system-ui, sans-serif;
+    letter-spacing: -.8px;
+    color: #162f30;
 }
-
-.st-key-sidebar_navigation .pp-brand span {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: .5rem;
-    background: #2458c5;
-    color: #fff;
-    font-size: 1.125rem;
-}
-
+#stSidebar .pp-brand svg {width: 39px; flex-shrink: 0;}
 #stSidebar .pp-nav-label {
     margin: 0;
-    padding: 0 0 .2rem .75rem;
-    color: #4f5f70;
-    font-size: .72rem;
-    font-weight: 700;
-    letter-spacing: .055em;
+    padding: 0 0 11px 17px;
+    font: 700 12px/18px "Segoe UI", system-ui, sans-serif;
+    letter-spacing: 1.9px;
     text-transform: uppercase;
+    color: #5c706f;
 }
-
 #stSidebar .st-key-sidebar_navigation button {
     display: flex;
     justify-content: flex-start;
-    gap: .625rem;
+    gap: 12px;
     width: 100%;
-    min-height: 2.625rem;
-    padding: .45rem .75rem;
-    border: 1px solid #d8e1ee;
-    border-radius: .5rem;
-    background: #fff;
-    color: #223850;
+    min-height: 50px;
+    padding: 7px 4px 7px 18px;
+    border: none;
+    border-radius: 13px;
+    background: transparent;
+    color: #355052;
+    box-shadow: none;
+    font: 600 16px/1.3 "Segoe UI", system-ui, sans-serif;
+    transition: background-color .15s;
 }
-
-#stSidebar .st-key-sidebar_navigation button > div {
-    min-width: 0;
-    justify-content: flex-start;
-}
-
+#stSidebar .st-key-sidebar_tools button {min-height: 46px;}
+#stSidebar .st-key-sidebar_navigation button > div {min-width: 0; justify-content: flex-start;}
 #stSidebar .st-key-sidebar_navigation button p {
     text-align: left;
-    font-weight: inherit;
+    font: inherit;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 16px;
+    letter-spacing: -.15px;
 }
-
-#stSidebar .st-key-sidebar_navigation button:hover {
-    border-color: #a4bbdf;
-    background: #f2f6fe;
-    color: #133c86;
-}
-
+#stSidebar .st-key-sidebar_navigation button:hover {background: #f0f6f2; color: #0d6856;}
 #stSidebar .st-key-sidebar_navigation button[data-testid="stBaseButton-primary"] {
-    border-color: #afc5ed;
-    background: #e8efff;
-    color: #133c86;
-    font-weight: 650;
+    background: #e3f2eb;
+    color: #0d6856;
+    font-weight: 700;
 }
-
-#stSidebar .st-key-sidebar_navigation button:focus-visible {
-    outline: 2px solid #2458c5;
-    outline-offset: 1px;
-}
-
+#stSidebar .st-key-sidebar_navigation button:focus-visible {outline: 2px solid #126b59; outline-offset: 1px;}
 .st-key-sidebar_navigation button::before {
     content: "";
-    flex: 0 0 1.125rem;
-    height: 1.125rem;
+    flex: 0 0 21px;
+    height: 21px;
     background-color: currentColor;
     mask: var(--sidebar-icon) center / contain no-repeat;
+}
+@media (max-height: 740px) {
+    #stSidebar .st-key-sidebar_navigation {padding-block: 24px 16px; gap: 24px;}
+}
+@media (max-width: 700px) {
+    #stSidebar {--sidebar-width: 64px;}
+    #stSidebar [data-testid="stSidebarContent"] {padding-inline: 8px;}
+    #stSidebar .pp-brand {margin: 0; justify-content: center;}
+    #stSidebar .pp-brand span, #stSidebar .st-key-sidebar_navigation button > div {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+    }
+    #stSidebar .st-key-sidebar_navigation button {justify-content: center; padding: 0; min-width: 0;}
+    #stSidebar .pp-nav-label {font-size: 10px; letter-spacing: 1px; text-align: center; padding-left: 0;}
 }
 
 /* Original outline icons, drawn on a shared 24px grid. */
 .st-key-sidebar_icon_schedule {
-    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5.5' width='17' height='15' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3.5v4M16 3.5v4m-7 8 2 2 4-4'/%3E%3C/svg%3E");
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM3 10h18M8 3v4m8-4v4M7 14h.3m4.5 0h.3m4.5 0h.3M7 17.5h.3m4.5 0h.3'/%3E%3C/svg%3E");
 }
 
 .st-key-sidebar_icon_datesheet {
-    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 5a2 2 0 0 1 2-2H14l4.5 4.5V19a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2zM14 3v5h4.5M9 12h2m3 0h1.5M9 16h2m3 0h1.5'/%3E%3C/svg%3E");
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a2 2 0 0 0-2 2v14q0 2 2 2h12q2 0 2-2V9l-6-6v6h6M8 13h8M8 17h5'/%3E%3C/svg%3E");
 }
 
 .st-key-sidebar_icon_materials {
-    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2H10l2 2h6a2 2 0 0 1 2 2v2'/%3E%3Ccircle cx='17' cy='16.5' r='4.5'/%3E%3Cpath d='M17 14v2.5l1.5 1'/%3E%3C/svg%3E");
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6Q8 3 2.5 4.6V19Q8 17 12 20Q16 17 21.5 19V4.6Q16 3 12 6V20'/%3E%3C/svg%3E");
 }
 
 .st-key-sidebar_icon_topics {
-    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='5.5' cy='6' r='1.25'/%3E%3Ccircle cx='5.5' cy='12' r='1.25'/%3E%3Ccircle cx='5.5' cy='18' r='1.25'/%3E%3Cpath d='M10 6h10M10 12h8m-8 6h10'/%3E%3C/svg%3E");
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h.2M4 12h.2M4 18h.2M9 6h12M9 12h8M9 18h4'/%3E%3C/svg%3E");
 }
 
 .st-key-sidebar_icon_hours {
@@ -150,7 +139,7 @@
 }
 
 .st-key-sidebar_icon_practice {
-    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='m10 8.5 5.5 3.5-5.5 3.5z'/%3E%3C/svg%3E");
+    --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 16 16.6 3.4C19 1 23 5 20.6 7.4L8 20l-5 1zM14 6l4 4M5 15.5l3.5 3.5'/%3E%3C/svg%3E");
 }
 
 .st-key-sidebar_icon_history {

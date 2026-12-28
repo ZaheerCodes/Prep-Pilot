@@ -11,8 +11,8 @@ WORKSPACE_PAGES = (
     ("Study Hours", "hours"),
 )
 TOOL_PAGES = (
-    ("Schedule History", "history"),
     ("Topics Priority", "topics"),
+    ("Schedule History", "history"),
     ("Practice", "practice"),
     ("Evaluation", "evaluation"),
 )
@@ -41,7 +41,18 @@ def nav_button(label, page, schedule_mode=None, *, key, primary=False, disabled=
 def sidebar():
     st.html(Path(__file__).with_name("sidebar.css"))
     with st.sidebar, st.container(key="sidebar_navigation"):
-        st.html('<div class="pp-brand"><span aria-hidden="true">P</span>PrepPilot</div>')
+        st.html("""
+            <div class="pp-brand">
+              <svg viewBox="0 0 100 90" aria-hidden="true">
+                <path fill="#139574" d="M0 33 100 0 37 51Z"/>
+                <path fill="#063f39" d="M37 51 100 0 39 84Z"/>
+                <path fill="#ffad64" d="M39 84 46 56 65 64Z"/>
+                <path fill="#0a5c51" d="M46 56 100 0 77 88Z"/>
+                <path fill="#34ae91" d="M46 56 100 0 74 81Z"/>
+              </svg>
+              <span>PrepPilot</span>
+            </div>
+        """)
         with st.container(key="sidebar_pages"):
             sidebar_buttons(WORKSPACE_PAGES)
         with st.container(key="sidebar_tools"):
