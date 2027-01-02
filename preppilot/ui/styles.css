@@ -14,6 +14,23 @@
     display: grid;
     flex: 1;
 }
+#stMain .stMainBlockContainer:has(:is(.st-key-panel_datesheet_exams, .st-key-panel_courses)) {
+    display: flex;
+    flex-direction: column;
+    min-height: 98dvh;
+    padding-bottom: var(--pp-edge-padding);
+}
+.stMainBlockContainer:has(:is(.st-key-panel_datesheet_exams, .st-key-panel_courses)) > [data-testid="stVerticalBlock"],
+.stMainBlockContainer [data-testid="stVerticalBlock"] > :has(:is(.st-key-panel_datesheet_exams, .st-key-panel_courses)),
+.stMainBlockContainer :has(> :is(.st-key-panel_datesheet_exams, .st-key-panel_courses)),
+.stMainBlockContainer :is(.st-key-panel_datesheet_exams, .st-key-panel_courses) {
+    flex: 1 0 auto;
+}
+.stMainBlockContainer [data-testid="stVerticalBlock"] > :has(:is(.st-key-panel_datesheet_exams, .st-key-panel_courses)),
+.stMainBlockContainer :has(> :is(.st-key-panel_datesheet_exams, .st-key-panel_courses)) {
+    display: flex;
+    flex-direction: column;
+}
 [data-testid="stHtml"]:has(> .pp-panel-empty) {
     display: grid;
 }
@@ -61,6 +78,26 @@
 [class*="st-key-file_error_"] {background:#fff5f5; border-radius:6px;}
 .pp-preview {white-space:pre-wrap; overflow-wrap:anywhere; margin:0; line-height:1.55;}
 
+[data-testid="stDialog"] {
+    align-items: safe center;
+    justify-content: center;
+    padding-block: 1rem;
+}
+[data-testid="stDialog"] > :is([role="dialog"], div:has([role="dialog"])) {
+    width: min(31.25rem, calc(100% - 2rem));
+    height: min(29rem, calc(100dvh - 2rem));
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: auto;
+}
+.st-key-file_preview_text {
+    background: #f2f5fa;
+    border-color: #d8e1ee;
+    border-radius: .625rem;
+    scrollbar-gutter: stable;
+}
+.st-key-file_preview_text .pp-preview {font-size:.875rem;}
+
 [class*="st-key-file_row_"],[class*="st-key-file_error_"] {border-top:1px solid #e4ebf5;padding:.38rem .25rem;}
 [class*="st-key-file_row_"] [data-testid="stVerticalBlock"],
 [class*="st-key-file_error_"] [data-testid="stVerticalBlock"] {gap:.3rem;}
@@ -68,3 +105,11 @@
 @media (max-width:700px) {
     .stMainBlockContainer {padding:2.25rem 1rem 2rem;}
 }
+
+.pp-checkin-toast {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 1000;
+    max-width: 92vw; width: max-content; padding: 13px 22px; border-radius: 12px;
+    background: #124a40; color: white; box-shadow: 0 8px 20px #124a4026;
+    text-align: center; pointer-events: none; animation: pp-checkin-fade 4s forwards;
+}
+@keyframes pp-checkin-fade {0%, 80% {opacity: 1;} 100% {opacity: 0; visibility: hidden;}}

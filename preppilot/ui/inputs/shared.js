@@ -38,38 +38,6 @@ function courseSymbol(name) {
   return "book";
 }
 
-function updateDialog(data, busy) {
-  const {changes, blockers, clear, failure} = data;
-  const message = clear ? "Updating clears the schedule. Check-ins stay in Schedule History."
-    : failure ? "Your current schedule is still active." : "Your current schedule stays active during review.";
-  let body = changes.map(change => `<div class="change">
-      <span class="task-icon ${change.icon}">${icon(change.icon)}</span>
-      <div><strong>${esc(change.title)}</strong>
-        <span>${change.before ? `${esc(change.before)}${icon("arrow")}<b>${esc(change.after)}</b>` : esc(change.after)}</span>
-      </div>
-    </div>`).join("");
-  if (failure || blockers.length) {
-    body = `<p class="warning" role="alert">${esc(failure || blockers.join(" "))}</p>` + body;
-  }
-  if (busy) {
-    const message = busy === "discard" ? "Discarding changes…" : clear ? "Clearing schedule…" : "Updating and reviewing your schedule…";
-    body = `<div class="busy" role="status">${icon("refresh")}${message}</div>`;
-  }
-  return `<dialog aria-labelledby="review-title">
-    <div class="dialog-head mint">${landscape}
-      <h2 id="review-title">Update Schedule</h2><p>${count(changes.length,"pending change")}</p>
-      <button data-action="close" aria-label="Close dialog" autofocus ${busy ? "disabled" : ""}>${icon("missed")}</button>
-    </div>
-    <div class="change-list" tabindex="0">${body}</div>
-    <footer><p>${message}</p><div>
-      <button class="btn" data-decision="discard" ${busy ? "disabled" : ""}
-        title="Restore the active schedule's inputs and keep your check-ins">Discard changes</button>
-      <button class="btn primary" data-decision="apply" ${busy || blockers.length ? "disabled" : ""}>
-        ${icon("refresh")}${clear ? "Clear schedule" : "Update Schedule"}</button>
-    </div></footer>
-  </dialog>`;
-}
-
 
 const tones = ["mint", "lilac", "gold"];
 const stamp = name => `<svg class="stamp" aria-hidden="true" viewBox="-47 -45 94 90">
@@ -108,6 +76,8 @@ function filePreview(item, title, subtitle, tone, issue, status, actions, note="
 // Dialogs live in the top layer, including popovers anchored to individual cards.
 function mount({parentElement, data, setTriggerValue}, page) {
   const root = parentElement.querySelector("#input-page");
+  // Streamlit reuses this node on updates and only calls cleanup on unmount.
+  root.dispose?.();
   const controller = new AbortController();
   const listen = (node,type,handler,options={}) =>
     node.addEventListener(type,handler,{...options,signal:controller.signal});
@@ -202,11 +172,17 @@ function mount({parentElement, data, setTriggerValue}, page) {
     if (decision) return send({decision});
     if (action==="close") return close();
     if (action==="dismiss") return el.closest(".toast").remove();
-    if (action==="review") return show(updateDialog(data,null));
+    if (action==="review") return show(updateDialog(data));
     if (action==="browse") return d.querySelector("input[type=file]").click();
     screen.click(action,el);
   });
-  if (data.failure) show(updateDialog(data,null));
+  if (data.failure) show(updateDialog(data,null,data.failure));
   if (data.error || data.notice) toast(data.error || data.notice,!!data.error,data.undo);
-  return ()=>{controller.abort();clearTimeout(timer);close();};
+  root.dispose = () => {
+    controller.abort();
+    clearTimeout(timer);
+    close();
+    root.removeAttribute("aria-busy");
+  };
+  return root.dispose;
 }

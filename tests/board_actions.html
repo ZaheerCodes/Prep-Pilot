@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- Serve the project locally and open /tests/board_actions.html in a browser. -->
+<meta charset="utf-8">
+<title>PrepPilot board interaction tests</title>
+<link rel="stylesheet" href="../preppilot/ui/inputs/shared.css">
+<p id="result">Running board interaction tests…</p>
+<div id="input-page"></div>
+<div id="schedule"></div>
+<script src="../preppilot/ui/inputs/shared.js"></script>
+<script src="../preppilot/ui/update_dialog.js"></script>
+<script src="../preppilot/ui/inputs/calendar.js"></script>
+<script type="module">
+  import hours from "../preppilot/ui/inputs/study_hours.js";
+  import schedule from "../preppilot/ui/schedule/board.js";
+
+  const result = document.querySelector("#result");
+  function check(condition, message) {
+    if (!condition) {
+      result.textContent = "Failed: " + message;
+      throw new Error(message);
+    }
+  }
+
+  // Streamlit updates the same root repeatedly before calling the final cleanup.
+  const today = "2026-12-29";
+  const actions = [];
+  const context = {parentElement: document, setTriggerValue: (_, value) => actions.push(value)};
+  const data = {today, start: today, hours: 2, days: [], changes: [], draftKey: "test"};
+  const input = document.querySelector("#input-page");
+  const renderHours = () => hours({...context, data});
+  renderHours();
+  const save = input.querySelector('[data-action="save"]');
+  save.click();
+  save.click();
+  check(actions.length === 1, "A pending save should only submit once");
+  renderHours();
+  const dispose = renderHours();
+  const more = input.querySelector('.usual [data-action="more"]');
+  check(getComputedStyle(more).pointerEvents !== "none", "Save left the controls blocked");
+  more.click();
+  input.querySelector('[data-action="save"]').click();
+  check(actions.length === 2 && actions[1].hours === 2.5, "The next edit should submit once");
+  dispose();
+  sessionStorage.removeItem("preppilot:hours:" + data.draftKey);
+
+  const plan = {today, key: "test", sessions: [], changes: [], exams: [
+    {day: today, name: "First"}, {day: "2027-01-02", name: "Last"}
+  ]};
+  const renderSchedule = () => schedule({...context, data: plan});
+  renderSchedule();
+  const unmount = renderSchedule();
+  document.querySelector('#schedule [data-step="1"]').click();
+  check(document.querySelector("#schedule .date-picker span").textContent.includes("30 December"),
+    "Next day should advance exactly once");
+  unmount();
+
+  const failure = {failure: "Not enough study time", blockers: [], changes: [
+    {title: "Study hours", before: "3 h", after: "2 h", icon: "clock"}
+  ]};
+  for (const [root, render, model] of [[input, hours, data], [document.querySelector("#schedule"), schedule, plan]]) {
+    actions.length = 0;
+    const close = render({...context, data: {...model, ...failure}});
+    const dialog = root.querySelector("dialog[open]");
+    check(dialog.querySelector(".change"), "The pending change disappeared");
+    check(!dialog.querySelector("[data-decision=discard]"), "Failure still offers discard");
+    const keep = dialog.querySelector("footer [data-action=close]");
+    check(keep?.textContent === "Keep changes", "Missing safe exit after failure");
+    keep.click();
+    check(!dialog.open && !actions.length, "Keeping changes should only close the dialog");
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    root.querySelector('[data-action="review"]').click();
+    check(root.querySelector("dialog[open] [data-decision=discard]"), "Explicit discard is missing on reopen");
+    close();
+  }
+  const board = document.querySelector("#schedule");
+  renderSchedule();
+  check(!board.querySelector(".report-button"), "Clean plan shows an issue");
+  for (const failed of [false, true]) {
+    const report = {failed, attempts: 2, requested: 6, allocated: 4.5, topics: 2, full: 0,
+      included: 2, revisions: 0, courses: 1, practice: 0, details: ["First <topic>", "Second"]};
+    schedule({...context, data: {...plan, report}});
+    const button = board.querySelector(".report-button");
+    check(button.textContent.trim() === (failed ? "Failed" : "Issues"), "Wrong report label");
+    check(button.nextElementSibling.matches(".date-picker"), "Wrong toolbar order");
+    button.click();
+    const dialog = board.querySelector("dialog[open]");
+    check(failed || dialog.textContent.includes("25% less"), "Wrong reduction");
+    dialog.querySelector("[data-action=details]").click();
+    check(dialog.open && dialog.querySelectorAll("li").length === 2, "Details did not replace summary");
+    check(dialog.textContent.includes("First <topic>"), "Missing literal topic name");
+    dialog.querySelector("[data-action=summary]").click();
+    check(dialog.open && !dialog.querySelector("li"), "Back did not restore summary");
+    dialog.close();
+  }
+  result.textContent = "Board interaction tests passed";
+</script>

@@ -21,7 +21,7 @@ Start at [the local app](http://127.0.0.1:8512). Record the case, steps, expecte
 - [ ] Edit an exam date in **Datesheet** and confirm it saves without a separate action. Enter ratings and include a blank quiz, 0 and 60 in **Courses**. Change one study estimate during setup.
 - [ ] After finishing setup, check that scheduling starts automatically. Verify every topic's study hours, revisions on two distinct days, practice per course, daily limits and exam deadlines.
 - [ ] Mark work as completed or missed and rename a course or topic. Open **Update Schedule** and check the count and before-and-after values. Apply the changes and verify completed sessions carry over. Delete a course and verify that its old check-ins are available in **Schedule History** after applying the update.
-- [ ] Try an infeasible update. Check that the failure appears in the dialog and the current schedule stays active. Check **Schedule History** under **Tools**.
+- [ ] Try an infeasible update. Check that the failure dialog shows the pending edits and offers **Keep changes** and **Try again**. Choose **Keep changes**, refresh, and verify the active schedule, pending edits, and missed sessions are unchanged. Correct the problem and retry. Confirm the changes clear only after the replacement is active. Check **Schedule History** under **Tools**.
 - [ ] Run a small live evaluation on one case. Compare the saved JSON with the exported CSV and reopen the result after refreshing.
 
 ## Optional Calendar check

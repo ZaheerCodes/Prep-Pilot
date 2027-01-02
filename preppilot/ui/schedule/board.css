@@ -55,6 +55,19 @@ header {min-height: 48px; margin-bottom: 28px; gap: 22px;}
     border-radius: 20px; font-size: 12px; font-weight: 700; line-height: 19px;
 }
 .controls {gap: 26px; min-width: 0;}
+.report-button {
+    flex: none; gap: 7px; height: 39px; border-radius: 11px; padding: 0 14px;
+    font-size: 15px; background: #fff0bc; border: 1px solid #ebcf76; color: #714b07;
+}
+.report-button:hover {background: #ffe593;}
+.report-button.failed {background: #fce6e4; color: #a12d36; border-color: #efaead;}
+.report-button.failed:hover {background: #fbd6d5;}
+.report-button .icon {width: 18px; height: 18px; stroke-width: 2.1;}
+header:has(.report-button) {flex-wrap: wrap;}
+.controls:has(.report-button) {flex-wrap: wrap; gap: 12px;}
+@container (min-width: 561px) and (max-width: 930px) {
+    .controls:has(.report-button) {flex: 1 0 100%; justify-content: space-between;}
+}
 .range, .date-picker {font-size: 17px; font-weight: 600; color: var(--body);}
 .date-picker {gap: 3px; color: var(--ink);}
 .date-picker span {width: 198px; text-align: center; letter-spacing: -.25px;}
@@ -282,6 +295,22 @@ dialog {
     background: white; position: fixed; inset: 0;
 }
 dialog[open] {display: grid; grid-template-rows: auto minmax(0,1fr) auto;}
+.schedule-report {height: min(548px,100dvh - 32px);}
+.schedule-report.failed {height: min(464px,100dvh - 32px);}
+.schedule-report:not(.failed) footer > div {grid-template-columns: 1fr;}
+.schedule-report .task-icon.warning {background: #fce6e4; color: #a12d36;}
+.schedule-report .task-icon.refresh {background: #e1f2e8; color: var(--green);}
+.report-list {margin: 0; padding: 0; list-style: none; counter-reset: issue;}
+.report-list li {
+    display: flex; gap: 13px; align-items: baseline; padding: 15px 0; color: var(--body);
+    line-height: 1.5; counter-increment: issue;
+}
+.report-list li + li {border-top: 1px solid var(--line);}
+.report-list li::before {
+    content: counter(issue); flex: none; min-width: 28px; padding: 4px; text-align: center;
+    border-radius: 9px; font-weight: 600; font-size: 14px; background: #fff0bc; color: #714b07;
+}
+.failed .report-list li::before {background: #fce6e4; color: #a12d36;}
 dialog::backdrop {background: rgb(12 39 39 / .48);}
 .dialog-head {padding: 25px 27px; min-height: 114px;}
 .dialog-head h2, .dialog-head p {position: relative;}
@@ -396,6 +425,9 @@ footer .btn:disabled, .dialog-head button:disabled {opacity: .55;}
     .update {width: 33px; height: 33px;}
     .update span {left: 19px; top: -10px;}
     .controls {display: contents;}
+    .report-button {height: 34px; font-size: 14px; padding: 0 10px;}
+    .controls:has(.report-button) .switch {order: 3; margin: 0; flex: 1 0 100%;}
+    .controls:has(.report-button) .switch button {flex: 1;}
     .controls .range, .controls .date-picker {order: 2; flex: 0 0 100%; justify-content: space-between;}
     .switch {margin-left: auto;}
     .switch button, .switch button:last-child {font-size: 14px; width: auto; padding-inline: 10px; height: 34px;}

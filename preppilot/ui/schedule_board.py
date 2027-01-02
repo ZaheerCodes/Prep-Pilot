@@ -1,5 +1,6 @@
 """Streamlit bridge for the interactive Schedule screen."""
 from datetime import date
+import re
 from pathlib import Path
 
 import streamlit as st
@@ -9,11 +10,12 @@ from preppilot.agents.scheduler import exams, topics
 
 
 _ASSETS = Path(__file__).with_name("schedule")
+UPDATE_DIALOG_JS = Path(__file__).with_name("update_dialog.js").read_text(encoding="utf-8")
 _board = component(
     "preppilot_schedule",
     html=(_ASSETS / "artwork.svg").read_text(encoding="utf-8") + '<div id="schedule"></div>',
     css=(_ASSETS / "board.css").read_text(encoding="utf-8"),
-    js=(_ASSETS / "board.js").read_text(encoding="utf-8"),
+    js=UPDATE_DIALOG_JS + "\n" + (_ASSETS / "board.js").read_text(encoding="utf-8"),
 )
 
 
@@ -63,8 +65,41 @@ def _change_details(changes, staged):
         yield {"title": title, "before": previous, "after": current, "icon": icon}
 
 
+def format_issue(work, issue):
+    names = {key: f"{row.topic} ({row.course})" for key, row in topics(work).items()}
+    names.update({key: course.name for key, course in exams(work).items()})
+    return re.sub(r"\b[TP]\d+\b", lambda match: names.get(match[0], match[0]), issue)
+
+
+def schedule_report(work, proposal, message=""):
+    """Keep the report tied to the inputs used for this attempt."""
+    report = proposal.final.report if proposal else None
+    attempts = len(proposal.rounds) if proposal else 0
+    if message or not report or not report.passed:
+        errors = [message] if message else list(report.issues) if report else []
+        if not errors:
+            errors = ["The scheduler did not return a usable plan. Try again or check your connection."]
+        return dict(failed=True, attempts=attempts,
+                    details=[format_issue(work, error) for error in errors])
+    if not report.warnings:
+        return None
+    blocks = proposal.final.draft.sessions
+    tasks, papers = topics(work), exams(work)
+    study = [b for b in blocks if b.kind == "study"]
+    return dict(
+        failed=False, details=[format_issue(work, warning) for warning in report.warnings],
+        requested=sum(row.hours for row in tasks.values()),
+        allocated=sum(b.hours for b in study),
+        topics=len(tasks), included=len({b.task for b in study}),
+        full=sum(sum(b.hours for b in study if b.task == k) >= row.hours - 1e-8
+                 for k, row in tasks.items()),
+        revisions=sum(b.kind == "revision" for b in blocks),
+        practice=len({b.task for b in blocks if b.kind == "practice"}), courses=len(papers),
+    )
+
+
 def schedule_board(key, version, work, *, plans=None, staged=None, revision=0, missed=(),
-                   changes=(), blockers=(), busy=None, failure=None, empty=""):
+                   changes=(), blockers=(), busy=None, failure=None, empty="", report=None):
     """Navigation stays in the browser. Only check-ins and decisions go to Python."""
     today = date.today()
     state = st.session_state
@@ -76,6 +111,7 @@ def schedule_board(key, version, work, *, plans=None, staged=None, revision=0, m
     )) if version else []
 
     def check_in():
+        state.view_revision += 1
         event = state[board_key].get("checkin")
         if not plans or not version or not isinstance(event, dict):
             return
@@ -89,15 +125,19 @@ def schedule_board(key, version, work, *, plans=None, staged=None, revision=0, m
             state.workspace_error = str(error)
 
     def request_change():
+        state.view_revision += 1
         decision = state[board_key].get("decision")
-        if plans and changes and decision in ("apply", "discard"):
+        if decision == "retry" and not version and report and report["failed"]:
+            state.schedule_retry_request = (key, revision)
+        elif plans and changes and decision in ("apply", "discard"):
             # Bind the decision to the exact inputs and misses that were shown.
             state.schedule_request = (version.id, revision, missed, decision)
 
     payload = {
-        "key": board_key, "today": today.isoformat(), "readOnly": plans is None,
+        "key": board_key, "viewRevision": state.view_revision, "today": today.isoformat(), "readOnly": plans is None,
         "checkedDay": state.pop("schedule_checked_day", None),
         "overview": state.pop("schedule_overview", None) == key and version is not None,
+        "report": report or (schedule_report(work, version.proposal) if version else None),
         "empty": empty, "busy": busy, "failure": failure, "blockers": blockers,
         "clear": bool(staged and staged.pending_courses == ()),
         "notice": state.pop("workspace_notice", ""), "error": state.pop("workspace_error", ""),

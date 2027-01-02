@@ -123,6 +123,7 @@ dialog::backdrop {background: rgb(12 39 39 / .48);}
 .dialog-head button:hover {background: var(--tint);}
 .change-list {overflow: auto; overscroll-behavior: contain; margin: 0 26px; padding-block: 7px; scrollbar-width: thin;}
 .change-list:focus-visible {outline-offset: -2px;}
+.change-list .warning {background: #fff0ee; color: #912638; border-radius: 12px; padding: 12px; font-size: 15px;}
 .change {display: flex; gap: 15px; align-items: center; min-height: 73px;}
 .change .task-icon {width: 42px; height: 42px;}
 .change .task-icon .icon {width: 22px; height: 22px;}

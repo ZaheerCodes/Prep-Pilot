@@ -1,15 +1,15 @@
 """The live Schedule screen, schedule updates, and read-only history."""
 from collections import Counter
 from datetime import date
-import re
+import sqlite3
 
 import streamlit as st
 
 from preppilot.agents.reviewer import bottlenecks
 from preppilot.agents.scheduler import Draft, exams, topics
 from preppilot.services.gemini import Gemini
-from preppilot.ui.layout import table
-from preppilot.ui.schedule_board import schedule_board
+from preppilot.ui.layout import MARK_TODAY, table
+from preppilot.ui.schedule_board import format_issue, schedule_board, schedule_report
 from preppilot.ui.schedule_updates import schedule_changes
 from preppilot.workflow.planning import MAX_ROUNDS, generate_plan
 from preppilot.workflow.replanning import prepare_change
@@ -29,12 +29,6 @@ def passes_review(proposal):
 
 def review_status(version):
     return "Review passed" if passes_review(version.proposal) else "Review failed"
-
-
-def format_issue(work, issue):
-    names = {key: f"{row.topic} ({row.course})" for key, row in topics(work).items()}
-    names.update({key: course.name for key, course in exams(work).items()})
-    return re.sub(r"\b[TP]\d+\b", lambda match: names.get(match[0], match[0]), issue)
 
 
 def reviewer_report(work, proposal):
@@ -93,7 +87,7 @@ def generate_schedule(plans, key, work, revision, active=None, staged=None):
             version = plans.save(key, proposal)
             if passes_review(proposal):
                 plans.decide(key, version, True)
-        except (ValueError, RuntimeError) as error:
+        except (ValueError, RuntimeError, sqlite3.Error) as error:
             status.update(label="Schedule could not be saved", state="error")
             return None, str(error)
         except Exception:
@@ -230,15 +224,6 @@ def show_schedule_failure(work, proposal, message):
         reviewer_report(proposal.workspace_inputs(work), proposal)
 
 
-@st.dialog("Schedule could not be created")
-def creation_issue(plans, key, work, revision, failure):
-    if st.button("Retry scheduling", key="schedule_retry", type="primary"):
-        failure = generate_schedule(plans, key, work, revision)
-        st.session_state.initial_schedule_issues[key, revision] = failure
-    show_schedule_failure(work, *failure)
-    st.caption("You can adjust your inputs on Datesheet, Courses, or Study Hours.")
-
-
 def update_blockers(staged):
     if staged.pending_courses == () or (staged.pending_exams is None and staged.pending_courses is None):
         return []
@@ -255,40 +240,61 @@ def update_blockers(staged):
 def resolve_changes(plans, active, baseline, staged, revision, missed, decision):
     """Share the same validation, discard and approval path across all entry points."""
     try:
+        marks = plans.progress(active.id) if decision == "apply" else {}
         if decision == "discard":
             plans.discard_schedule_changes(active, revision, missed)
             st.session_state.workspace_notice = "Schedule changes discarded."
         elif staged.pending_courses == ():
             plans.clear_empty_schedule(active.workspace, active.id, revision, staged)
             st.session_state.workspace_notice = "Schedule cleared."
+        elif any(block.day == date.today() and block not in marks
+                 for block in active.proposal.final.draft.sessions):
+            st.session_state.workspace_notice = MARK_TODAY
+            st.rerun()
         elif blockers := update_blockers(staged):
             return None, " ".join(blockers)
         else:
             return generate_schedule(plans, active.workspace, baseline, revision, active, staged)
-    except ValueError as error:
+    except (ValueError, RuntimeError, sqlite3.Error) as error:
         return None, str(error)
     st.rerun()
 
 
+def update_failure_message(staged, proposal, message):
+    if proposal:
+        report = proposal.final.report
+        issues = report.issues if report and report.issues else bottlenecks(staged)
+        message = " ".join(format_issue(staged, issue) for issue in issues)
+    return message or "The schedule did not pass review. Please try again."
+
+
 @st.dialog("Update Schedule")
 def schedule_update_dialog(plans, active, baseline, staged, revision, missed, changes):
+    if st.session_state.get("schedule_update_keep"):
+        st.rerun()
     table(("Change", "Before", "Now"), changes)
-    st.caption("Discard restores the inputs used by the active schedule and keeps your check-ins.")
-    empty = staged.pending_courses == ()
     blockers = update_blockers(staged)
     for message in blockers:
         st.caption(message)
-    if empty:
-        st.caption("Updating will clear the active schedule and keep its check-ins in Schedule History.")
+    # A successful update reruns the app. On failure, offer a way back to editing
+    # without putting Discard in the same dialog as the error.
+    retry = st.session_state.get("schedule_update_apply", False)
+    if retry:
+        failure = resolve_changes(plans, active, baseline, staged, revision, missed, "apply")
+        st.info("Your current schedule is still active. Your changes are pending.")
+        show_schedule_failure(staged, *failure)
+    else:
+        st.caption("Discard restores the inputs used by the active schedule and keeps your check-ins.")
+        if staged.pending_courses == ():
+            st.caption("Updating will clear the active schedule and keep its check-ins in Schedule History.")
     with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
-        discard = st.button("Discard changes", key="schedule_update_discard")
-        update = st.button("Update Schedule", key="schedule_update_apply", type="primary", disabled=bool(blockers))
-    if discard or update:
-        proposal, message = resolve_changes(plans, active, baseline, staged, revision, missed,
-                                            "discard" if discard else "apply")
-        if update and not empty:
-            st.info("Your current schedule is still active.")
-        show_schedule_failure(staged, proposal, message)
+        if retry:
+            st.button("Keep changes", key="schedule_update_keep")
+        elif st.button("Discard changes", key="schedule_update_discard"):
+            failure = resolve_changes(plans, active, baseline, staged, revision, missed, "discard")
+            show_schedule_failure(staged, *failure)
+        st.button("Try again" if retry else "Update Schedule", key="schedule_update_apply",
+                  type="primary", disabled=bool(blockers))
 
 
 def schedule_update_action(plans, active, baseline, staged, revision):
@@ -322,16 +328,17 @@ def active_schedule(plans, key, work, active, revision, staged):
             decision = request[3]
         else:
             state.workspace_error = "Your schedule changed. Review the latest changes and try again."
-    failure = state.pop("schedule_update_failure", None)
+    stamp = (key, active.id, revision, missed)
+    saved = state.get("schedule_update_failure")
+    failure = saved[1] if saved and saved[0] == stamp and changes and not decision else None
+    if not failure:
+        state.pop("schedule_update_failure", None)
     schedule_board(key, active, work, plans=plans, staged=staged, revision=revision, missed=missed,
-                   changes=changes, blockers=update_blockers(staged), busy=decision, failure=failure)
+                   changes=changes, blockers=update_blockers(staged), busy=decision,
+                   failure=" ".join(failure["details"]) if failure else None, report=failure)
     if decision:
         proposal, message = resolve_changes(plans, active, work, staged, revision, missed, decision)
-        if proposal:
-            report = proposal.final.report
-            issues = report.issues if report and report.issues else bottlenecks(staged)
-            message = " ".join(format_issue(staged, issue) for issue in issues)
-        state.schedule_update_failure = message or "The schedule did not pass review. Please try again."
+        state.schedule_update_failure = stamp, schedule_report(staged, proposal, message)
         st.rerun()
 
 
@@ -350,13 +357,21 @@ def schedule_view(plans, key, baseline, staged, active, revision, versions, setu
         note = "Add complete exam details in Datesheet to create a new schedule."
     else:
         note = "Add your datesheet, rate your topics in Courses, and set your availability in Study Hours."
-    schedule_board(key, None, work, empty=note)
-    if not ready:
+    stamp = key, revision
+    retry = state.pop("schedule_retry_request", None) == stamp
+    issues = state.setdefault("initial_schedule_issues", {})
+    failure = issues.get(stamp) if ready and not retry else None
+    if failure:
+        note = "Schedule creation failed. Select Failed to review the problems and try again."
+    schedule_board(key, None, work, empty=note, revision=revision,
+                   report=schedule_report(work, *failure) if failure else None)
+    if not ready or failure:
         return
+    if retry:
+        issues[stamp] = generate_schedule(plans, key, work, revision)
+        st.rerun()
     panel = st.container()
 
-    stamp = key, revision
-    issues = state.setdefault("initial_schedule_issues", {})
     if stamp not in issues:
         # A previously reviewed initial schedule, including offline Practice,
         # can activate without another request to Gemini.
@@ -375,11 +390,4 @@ def schedule_view(plans, key, baseline, staged, active, revision, versions, setu
         else:
             with panel:
                 issues[stamp] = generate_schedule(plans, key, work, revision)
-            st.rerun()
-
-    shown = state.setdefault("initial_schedule_issue_shown", set())
-    with panel:
-        requested = st.button("Review scheduling issue", key="schedule_issue_review")
-    if stamp not in shown or requested:
-        shown.add(stamp)
-        creation_issue(plans, key, work, revision, issues[stamp])
+        st.rerun()

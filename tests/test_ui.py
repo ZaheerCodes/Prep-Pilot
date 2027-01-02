@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from streamlit.components.v2.bidi_component.main import _make_trigger_id
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +17,13 @@ def select_agenda_row(app, index):
     return app._run(states)
 
 
+def trigger_board(app, name, value):
+    board = app.get("bidi_component")[0].proto
+    states = app._tree.get_widget_states()
+    event = {"event": name, "value": value}
+    states.widgets.add(id=_make_trigger_id(board.id, "events"), json_trigger_value=json.dumps([event]))
+    return app._run(states)
+
 
 class PlannerTests(unittest.TestCase):
     def setUp(self):
@@ -24,6 +32,20 @@ class PlannerTests(unittest.TestCase):
         env = patch.dict("os.environ", PREPPILOT_DB=str(Path(directory.name) / "test.sqlite"))
         env.start()
         self.addCleanup(env.stop)
+
+    def test_repeated_saves_refresh_the_same_board(self):
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
+        app.button(key="nav_Study Hours").click().run()
+        board = app.get("bidi_component")[0].proto
+        for hours in (2, 2, 3):
+            trigger_board(app, "event", {"action": "save", "hours": hours, "days": []})
+            self.assertFalse(app.exception)
+            updated = app.get("bidi_component")[0].proto
+            self.assertEqual(updated.id, board.id)
+            self.assertEqual(json.loads(updated.json)["hours"], hours)
+            # Streamlit skips the JS render if the entire response is identical.
+            self.assertNotEqual(updated.json, board.json)
+            board = updated
 
     def test_navigation_and_empty_states(self):
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=15).run()

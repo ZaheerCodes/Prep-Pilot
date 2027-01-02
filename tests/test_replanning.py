@@ -1,5 +1,7 @@
 from datetime import date, timedelta
+import json
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 from streamlit.testing.v1 import AppTest
@@ -11,7 +13,13 @@ from preppilot.storage import Store
 from preppilot.workflow.planning import generate_plan
 from preppilot.workflow.replanning import prepare_change
 from tests.test_planning import feasible, valid
-from tests.test_ui import select_agenda_row
+from tests.test_ui import trigger_board
+
+
+class StudyDay(date):
+    @classmethod
+    def today(cls):
+        return date(2027, 1, 9)
 
 
 class ReplanTests(unittest.TestCase):
@@ -32,13 +40,18 @@ class ReplanTests(unittest.TestCase):
                                      quizzes={("Operating Systems", "Paging"): 80.0},
                                      hours=6.0, overrides={date(2027, 1, 10): 7.0})
 
-    def replacement(self):
+    def rescheduled_sessions(self, days=1, completed=()):
         sessions = []
         for block in valid().sessions[1:]:
+            if block in completed:
+                continue
             if block.task == self.missed.task:
-                block = block.model_copy(update={"day": block.day.replace(day=block.day.day+1)})
+                block = block.model_copy(update={"day": block.day + timedelta(days=days)})
             sessions.append(block)
-        generate = Mock(return_value=Draft(sessions=sessions).model_dump_json())
+        return Draft(sessions=sessions).model_dump_json()
+
+    def replacement(self):
+        generate = Mock(return_value=self.rescheduled_sessions())
         # Plain callable, so the logger does not mistake mock attributes for usage.
         result = generate_plan(self.work, lambda prompt: generate(prompt), valid(), change=self.change)
         self.assertTrue(result.final.report.passed, result.final.report.issues)
@@ -71,34 +84,36 @@ class ReplanTests(unittest.TestCase):
     def test_agenda_and_replacement_ui(self):
         root = Path(__file__).resolve().parents[1]
 
-        class Day(date):
-            @classmethod
-            def today(cls):
-                return date(2027, 1, 9)
-
         with patch.dict("os.environ", PREPPILOT_DB=str(self.plans.store.path)), patch(
-            "preppilot.ui.planning.date", Day
-        ), patch("preppilot.ui.setup.date", Day):
+            "preppilot.ui.planning.date", StudyDay
+        ), patch("preppilot.ui.schedule_board.date", StudyDay), patch("preppilot.ui.datesheet.date", StudyDay):
             app = AppTest.from_file(str(root / "app.py"), default_timeout=20).run()
-            self.assertFalse(app.exception)
-            self.assertEqual(app.subheader.values, ["Agenda"])
-            self.assertTrue(any(button.key == "schedule_update_open" for button in app.button))
-            select_agenda_row(app, 0)
-            app.button(key=f"mark:{self.base}:Studied").click().run()
-            self.assertFalse(app.exception)
+
+            def board():
+                self.assertFalse(app.exception)
+                return json.loads(app.get("bidi_component")[0].proto.json)
+
+            self.assertEqual(len(board()["changes"]), 1)
+            index = valid().sessions.index(self.missed)
+            trigger_board(app, "checkin", {"id": index, "status": "Studied"})
             self.assertEqual(self.plans.progress(self.base)[self.missed], "Studied")
-            self.assertEqual(app.dataframe[0].value["Progress"].tolist(), ["Studied", "Pending"])
-            self.assertFalse(any(button.key == "schedule_update_open" for button in app.button))
-            app.button_group(key=f"agenda_scope:{self.key}").set_value("All days").run()
-            app.button_group(key=f"agenda_scope:{self.key}").set_value("Today").run()
-            app.button(key=f"mark:{self.base}:Not studied").click().run()
+            self.assertEqual(board()["sessions"][index]["status"], "Studied")
+            self.assertFalse(board()["changes"])
+            trigger_board(app, "checkin", {"id": index, "status": "Not studied"})
             self.assertEqual(self.plans.progress(self.base)[self.missed], "Not studied")
 
+            # A missed session is marked, but the second session today is not.
+            other = valid().sessions[2]
+            with patch("preppilot.ui.planning.Gemini") as model:
+                trigger_board(app, "decision", "apply")
+                model.assert_not_called()
+                self.assertIn("Mark today", board()["notice"])
+                self.assertFalse(board()["busy"])
+                self.assertFalse(board()["failure"])
+                self.assertEqual(len(board()["changes"]), 1)
+
             def save_exam_edit():
-                editor = app.data_editor[0]
-                app.session_state[editor.key] = {"edited_rows": {0: {"Exam date": "2027-01-14"}},
-                                                "added_rows": [], "deleted_rows": []}
-                app.run()
+                trigger_board(app, "event", {"action": "date", "name": "Operating Systems", "value": "2027-01-14"})
 
             app.button(key="nav_Datesheet").click().run()
             save_exam_edit()
@@ -107,38 +122,95 @@ class ReplanTests(unittest.TestCase):
             self.assertEqual(revision, 1)
             self.assertEqual(staged.verified.courses[0].exam_date, date(2027, 1, 14))
             self.assertEqual(self.plans.active_work(self.key), self.work)
-            app.button(key="schedule_update_open").click().run()
-            self.assertTrue(any("Operating Systems exam date" in item.value for item in app.get("html")))
-            self.assertTrue(any('aria-hidden="true">2</span>' in item.value for item in app.get("html")))
-            app.button(key="schedule_update_discard").click().run()
-            self.assertFalse(app.exception)
-            self.assertFalse(any(button.key == "schedule_update_open" for button in app.button))
+            self.assertIn("Operating Systems exam date", [row["title"] for row in board()["changes"]])
+            self.assertEqual(len(board()["changes"]), 2)
+            trigger_board(app, "event", {"decision": "discard"})
+            self.assertFalse(board()["changes"])
             self.assertEqual(self.plans.inputs(self.key, self.plans.current(self.key), self.work)[1], self.work)
             self.assertEqual(self.plans.progress(self.base)[self.missed], "Not studied")
             self.assertEqual(self.plans.pending_misses(self.base), ())
 
             save_exam_edit()
-            sessions = []
-            for block in valid().sessions[1:]:
-                if block.task == self.missed.task:
-                    block = block.model_copy(update={"day": block.day + timedelta(days=2)})
-                sessions.append(block)
-
-            def scheduler(_):
-                return Draft(sessions=sessions).model_dump_json()
-
-            app.button(key="schedule_update_open").click().run()
-            with patch("preppilot.ui.planning.Gemini", return_value=lambda _: '{"sessions": []}'):
-                app.button(key="schedule_update_apply").click().run()
+            changes = board()["changes"]
+            with patch("preppilot.ui.planning.Gemini") as model:
+                trigger_board(app, "event", {"decision": "apply"})
+                model.assert_not_called()
+                self.assertIn("Mark today", board()["notice"])
+                self.assertEqual(board()["changes"], changes)
                 self.assertEqual(self.plans.current(self.key).id, self.base)
-                self.assertTrue(app.error)
-            with patch("preppilot.ui.planning.Gemini", return_value=scheduler):
-                app.button(key="schedule_update_apply").click().run()
-                self.assertFalse(app.exception)
-                self.assertFalse(any(button.key == "schedule_update_open" for button in app.button))
+            self.plans.mark(self.base, other, "Studied", self.day)
+            with patch("preppilot.ui.planning.Gemini", return_value=lambda _: '{"sessions": []}'):
+                trigger_board(app, "event", {"decision": "apply"})
+                self.assertEqual(self.plans.current(self.key).id, self.base)
+                self.assertTrue(board()["failure"])
+                self.assertEqual(board()["changes"], changes)
+            app.button(key="nav_Schedule").click().run()
+            self.assertEqual(board()["changes"], changes)
+            with patch("preppilot.ui.planning.Gemini", return_value=lambda _: self.rescheduled_sessions(days=2, completed=[other])):
+                trigger_board(app, "decision", "apply")
+                self.assertFalse(board()["changes"])
             active = self.plans.current(self.key)
             self.assertNotEqual(active.id, self.base)
-            self.assertEqual(self.plans.progress(active.id), {self.done: "Studied"})
+            self.assertEqual(self.plans.progress(active.id), {self.done: "Studied", other: "Studied"})
+
+    def test_update_failures_preserve_inputs_and_checkins_until_corrected(self):
+        root = Path(__file__).resolve().parents[1]
+        self.plans.save_inputs(self.key, self.base, 0, self.change.work)
+        other = valid().sessions[2]
+        self.plans.mark(self.base, other, "Studied", self.day)
+        original_marks = self.plans.progress(self.base)
+
+        def assert_pending():
+            reopened = Plans(Store(self.plans.store.path))
+            active = reopened.current(self.key)
+            self.assertEqual(active.id, self.base)
+            self.assertEqual(reopened.inputs(self.key, active, self.work), (1, self.change.work))
+            self.assertEqual(reopened.progress(self.base), original_marks)
+            self.assertEqual(reopened.pending_misses(self.base), (self.missed,))
+
+        with patch.dict("os.environ", PREPPILOT_DB=str(self.plans.store.path)), patch(
+            "preppilot.ui.planning.date", StudyDay
+        ), patch("preppilot.ui.study_hours.date", StudyDay):
+            app = AppTest.from_file(str(root / "app.py"), default_timeout=20).run()
+            with patch("preppilot.ui.planning.Gemini", side_effect=RuntimeError("Service unavailable")):
+                trigger_board(app, "decision", "apply")
+                self.assertFalse(app.exception)
+                data = json.loads(app.get("bidi_component")[0].proto.json)
+                self.assertEqual(data["failure"], "Service unavailable")
+                self.assertTrue(data["changes"])
+                assert_pending()
+
+            app.button(key="nav_Topics Priority").click().run()
+            app.button(key="schedule_update_open").click().run()
+            with patch("preppilot.ui.planning.Gemini", return_value=lambda _: self.rescheduled_sessions(completed=[other])), patch.object(
+                Plans, "save", side_effect=sqlite3.OperationalError("Save failed")
+            ):
+                app.button(key="schedule_update_apply").click().run()
+                self.assertFalse(app.exception)
+                self.assertIn("Save failed", app.error.values)
+                self.assertFalse(any(b.key == "schedule_update_discard" for b in app.button))
+                self.assertEqual(app.button(key="schedule_update_apply").label, "Try again")
+                app.button(key="schedule_update_keep").click().run()
+                self.assertFalse(app.exception)
+                self.assertTrue(any(b.key == "schedule_update_open" for b in app.button))
+                assert_pending()
+
+            app = AppTest.from_file(str(root / "app.py"), default_timeout=20).run()
+            app.button(key="nav_Study Hours").click().run()
+            self.assertEqual(json.loads(app.get("bidi_component")[0].proto.json)["changes"], data["changes"])
+            trigger_board(app, "event", {"action": "save", "hours": 7, "days": []})
+            self.assertFalse(app.exception)
+            revision, corrected = self.plans.inputs(self.key, self.plans.current(self.key), self.work)
+            self.assertEqual(revision, 2)
+            self.assertEqual(corrected.usual_hours, 7)
+            self.assertEqual(corrected.verified, self.change.work.verified)
+            self.assertEqual(self.plans.pending_misses(self.base), (self.missed,))
+            with patch("preppilot.ui.planning.Gemini", return_value=lambda _: self.rescheduled_sessions(completed=[other])):
+                trigger_board(app, "event", {"decision": "apply"})
+            self.assertFalse(app.exception)
+            self.assertFalse(json.loads(app.get("bidi_component")[0].proto.json)["changes"])
+            self.assertEqual(self.plans.active_work(self.key).usual_hours, 7)
+            self.assertEqual(self.plans.progress(self.plans.current(self.key).id), {self.done: "Studied", other: "Studied"})
 
     def test_staged_inputs_are_scoped_and_invalidate_a_pending_review(self):
         self.plans.save_inputs(self.key, self.base, 0, self.change.work)
@@ -156,7 +228,6 @@ class ReplanTests(unittest.TestCase):
         self.assertEqual(reopened.current(self.key).id, self.base)
 
     def test_recorded_replan(self):
-        import json
         from preppilot.workflow.planning import Proposal
         from preppilot.workflow.replanning import review_change
 
@@ -165,8 +236,13 @@ class ReplanTests(unittest.TestCase):
         proposal = Proposal.model_validate(recorded["proposal"])
         self.assertEqual(proposal.change.completed, (self.done,))
         self.assertEqual(proposal.change.missed, (self.missed,))
-        for attempt in proposal.rounds:
-            self.assertEqual(review_change(proposal.change, attempt.draft), attempt.report)
+        for index, attempt in enumerate(proposal.rounds):
+            current = review_change(proposal.change, attempt.draft)
+            self.assertEqual(current.passed, attempt.report.passed)
+            self.assertEqual(current.issues, () if current.passed else ("Move missed T3 after 2027-01-09.",))
+            self.assertEqual(len(current.warnings), int(index == 0))
+            if index == 0:
+                self.assertIn("P2 practice", current.warnings[0])
         self.assertTrue(proposal.final.report.passed)
         self.assertIn(self.done, proposal.final.draft.sessions)
         self.assertNotIn(self.missed, proposal.final.draft.sessions)

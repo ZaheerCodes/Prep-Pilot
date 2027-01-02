@@ -1,5 +1,6 @@
 // Navigation is local. Streamlit receives only decisions about saved data.
 const paths = {
+  warning: "M10.3 4.2a2 2 0 0 1 3.4 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.7-2.8zM12 9v5m0 3v.1",
   day: "M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM3 10h18M8 3v4m8-4v4m-6 8 1.6 1.6 3-3",
   calendar: "M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM3 10h18M8 3v4m8-4v4M8 14h.2M12 14h.2M16 14h.2M8 17h.2M12 17h.2",
   list: "M4 6h.4M4 12h.4M4 18h.4M9 6h11M9 12h11M9 18h11",
@@ -140,6 +141,42 @@ function checkButtons(row, small = false) {
   </div>`;
 }
 
+function reportPage(data, details) {
+  const r = data.report;
+  const failed = r.failed;
+  const title = failed ? (data.empty ? "Schedule failed" : "Update failed") : "Schedule issues";
+  const subtitle = details ? "Details" : count(r.details.length, failed ? "failure" : "compromise");
+  const item = (symbol, label, value) => `<div class="change">
+    <span class="task-icon ${symbol}">${icon(symbol)}</span>
+    <div><strong>${esc(label)}</strong><span>${esc(value)}</span></div></div>`;
+  let body;
+  if (details) {
+    body = `<ol class="report-list">${r.details.map(message => `<li>${esc(message)}</li>`).join("")}</ol>`;
+  } else if (failed) {
+    body = item("warning", data.empty ? "No schedule created" : "Changes could not be applied",
+      r.details[0]) + (r.attempts ? item("refresh", "Scheduling attempts", r.attempts) : "");
+  } else {
+    const reduction = r.requested ? 100 * (1 - r.allocated / r.requested) : 0;
+    const diff = Math.abs(reduction) < .001 ? "" :
+      ` \u00b7 ${Number(Math.abs(reduction).toFixed(1))}% ${reduction > 0 ? "less" : "more"}`;
+    body = item("clock", "Study time", `${duration(r.allocated*60)} of ${duration(r.requested*60)}${diff}`)
+      + item("book", "Topics", `${r.full} fully covered \u00b7 ${r.included-r.full} partial \u00b7 ${r.topics-r.included} omitted`)
+      + item("calendar", "Revision sessions", `${r.revisions} of ${2*r.topics} planned`)
+      + item("practice", "Past-paper practice", `${r.practice} of ${count(r.courses,"course")}`);
+  }
+  return `<div class="dialog-head mint">${landscape}
+    <h2 id="report-title">${title}</h2><p>${subtitle}</p>
+    <button data-action="close" aria-label="Close dialog" autofocus>${icon("missed")}</button>
+    </div><div tabindex="0" class="change-list">${body}</div>
+    <footer><p>${failed ? (data.empty ? "Check your inputs or try again." : "Your current schedule is still active.")
+      : "You can still use this schedule."}</p><div>
+      <button class="btn ${failed ? "" : "primary"}" data-action="${details ? "summary" : "details"}">
+        ${details ? icon("left")+"Back" : "Details"+icon("right")}</button>
+      ${failed ? `<button class="btn primary" data-decision="${data.empty ? "retry" : "apply"}">
+        ${icon("refresh")}Try again</button>` : ""}
+    </div></footer>`;
+}
+
 function header(cal, view, data) {
   const { first, last, today } = cal;
   const n = data.changes.length;
@@ -155,8 +192,10 @@ function header(cal, view, data) {
         <span aria-live="polite">${day === today ? 'Today' : weekday(day)}, ${longDate(day)}</span>
         <button data-step="1" aria-label="Next day" ${day >= last ? 'disabled' : ''}>${icon('right')}</button>
       </div>`;
+  const report = data.report ? `<button class="report-button ${data.report.failed ? "failed" : ""}"
+    data-action="report" aria-haspopup="dialog">${icon("warning")}${data.report.failed ? "Failed" : "Issues"}</button>` : "";
   return `<header><h1>Schedule${refreshing}</h1>
-    ${data.empty ? "" : `<div class="controls">${dateControl}
+    ${data.empty ? report : `<div class="controls">${report}${dateControl}
       <div class="switch" role="group" aria-label="Schedule view">
         <button data-action="day" aria-pressed="${!view.all}">${icon("day")}Day</button>
         <button data-action="all" aria-pressed="${view.all}">${icon("list")}All days</button>
@@ -369,38 +408,6 @@ function allDays(cal, view) {
     <section class="other-week">${week(cal,view.page)}</section></div>`;
 }
 
-function updateDialog(data, busy) {
-  const {changes, blockers, clear, failure} = data;
-  const message = clear ? "Updating clears the schedule. Check-ins stay in Schedule History."
-    : failure ? "Your current schedule is still active." : "Your current schedule stays active during review.";
-  let body = changes.map(change => `<div class="change">
-      <span class="task-icon ${change.icon}">${icon(change.icon)}</span>
-      <div><strong>${esc(change.title)}</strong>
-        <span>${change.before ? `${esc(change.before)}${icon("arrow")}<b>${esc(change.after)}</b>` : esc(change.after)}</span>
-      </div>
-    </div>`).join("");
-  if (failure || blockers.length) {
-    body = `<p class="warning" role="alert">${esc(failure || blockers.join(" "))}</p>` + body;
-  }
-  if (busy) {
-    const message = busy === "discard" ? "Discarding changes…" : clear ? "Clearing schedule…" : "Updating and reviewing your schedule…";
-    body = `<div class="busy" role="status">${icon("refresh")}${message}</div>`;
-  }
-  return `<dialog aria-labelledby="review-title">
-    <div class="dialog-head mint">${landscape}
-      <h2 id="review-title">Update Schedule</h2><p>${count(changes.length,"pending change")}</p>
-      <button data-action="close" aria-label="Close dialog" autofocus ${busy ? "disabled" : ""}>${icon("missed")}</button>
-    </div>
-    <div class="change-list" tabindex="0">${body}</div>
-    <footer><p>${message}</p><div>
-      <button class="btn" data-decision="discard" ${busy ? "disabled" : ""}
-        title="Restore the active schedule's inputs and keep your check-ins">Discard changes</button>
-      <button class="btn primary" data-decision="apply" ${busy || blockers.length ? "disabled" : ""}>
-        ${icon("refresh")}${clear ? "Clear schedule" : "Update Schedule"}</button>
-    </div></footer>
-  </dialog>`;
-}
-
 export default function({parentElement, data, setTriggerValue}) {
   const root = parentElement.querySelector("#schedule");
   const cal = calendar(data);
@@ -426,9 +433,12 @@ export default function({parentElement, data, setTriggerValue}) {
     root.innerHTML = header(cal, view, data) + body;
   }
 
-  function showDialog() {
-    root.insertAdjacentHTML("beforeend", updateDialog(data, busy));
-    const dialog = root.querySelector("dialog");
+  function showDialog(report = false, failure = "") {
+    const markup = report
+      ? `<dialog class="schedule-report ${data.report.failed ? "failed" : ""}" aria-labelledby="report-title">${reportPage(data, false)}</dialog>`
+      : updateDialog(data, busy, failure);
+    root.insertAdjacentHTML("beforeend", markup);
+    const dialog = root.lastElementChild;
     dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
     dialog.addEventListener("close", () => dialog.remove(), {once:true});
     dialog.showModal();
@@ -436,7 +446,7 @@ export default function({parentElement, data, setTriggerValue}) {
 
   function onClick(event) {
     const target = event.target;
-    const dialog = root.querySelector("dialog");
+    const dialog = root.querySelector("dialog[open]");
     if (busy) return;
     if (dialog && target === dialog) {
       const r = dialog.getBoundingClientRect();
@@ -446,12 +456,18 @@ export default function({parentElement, data, setTriggerValue}) {
     const button = target.closest("button");
     if (!button || button.disabled) return;
     const {action, step, day, check, status, page, decision} = button.dataset;
+    if (action === "report") return showDialog(true);
+    if (action === "summary" || action === "details") {
+      dialog.innerHTML = reportPage(data, action === "details");
+      dialog.querySelector("footer [data-action]").focus({preventScroll:true});
+      return;
+    }
     if (action === "review") return showDialog();
     if (action === "close") return dialog.close();
     if (decision) {
       busy = decision;
       dialog.remove();
-      showDialog();
+      if (decision !== "retry") showDialog();
       setTriggerValue("decision", decision);
       return;
     }
@@ -491,11 +507,12 @@ export default function({parentElement, data, setTriggerValue}) {
   }
 
   render();
-  if ((busy || data.failure) && data.changes.length) showDialog();
+  if ((busy || (data.failure && !data.report)) && data.changes.length) showDialog(false, data.failure);
   if (data.error || data.notice) {
     root.insertAdjacentHTML("beforeend", `<div class="toast ${data.error ? "warning" : ""}"
       role="status">${esc(data.error || data.notice)}</div>`);
   }
-  root.addEventListener("click", onClick);
-  return () => root.removeEventListener("click", onClick);
+  // A check-in reuses the same root. Replace the previous view's handler.
+  root.onclick = onClick;
+  return () => { root.onclick = null; };
 }

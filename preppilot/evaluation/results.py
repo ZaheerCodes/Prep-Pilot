@@ -67,7 +67,7 @@ def summary(rows):
 
 def export_csv(rows):
     fields = ("batch timestamp protocol case input_id category scenario config model repeat "
-              "status success extraction_exact coverage violations latency_ms tokens calls rounds "
+              "status success extraction_exact coverage violations quality_warnings latency_ms tokens calls rounds "
               "judge_model score hallucination judge_tokens judge_ms judge_error judge_reason error").split()
     output = StringIO(newline="")
     writer = DictWriter(output, fieldnames=fields, extrasaction="ignore")

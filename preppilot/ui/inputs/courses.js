@@ -1,6 +1,6 @@
 function courseCards(api) {
   const {root,data,listen,send,show,close,pop,dialog,toast,upload}=api;
-  const {courses,locked,estimatesEditable}=data;
+  const {courses,locked}=data;
   const estimate=t=>t.hours_override ?? (t.rating ? data.hoursPerPoint*t.rating : null);
   const total=topics=>+topics.reduce((n,t)=>n+(estimate(t)||0),0).toFixed(2);
   const all=courses.flatMap(c=>c.topics);
@@ -14,19 +14,18 @@ function courseCards(api) {
 
   function topicRow(c,t,index) {
     const edit=!locked&&!c.blocked;
-    const rate=edit&&estimatesEditable;
     const hours=estimate(t);
     const value=(n,unit)=>`<strong>${n}</strong> <small>${unit}</small>`;
     const cell=(field,content,enabled,cls="",title="")=>enabled ?
       `<button class="${cls}" data-action="edit" data-field="${field}" title="${esc(title)}">${content}</button>` : content;
     const rating=t.rating ? `<span class="bars"><strong>${t.rating}</strong>${[1,2,3,4,5].map(n=>
-      `<i class="${n<=t.rating?'filled':''}"></i>`).join("")}${rate?icon("down"):""}</span>` : "—";
+      `<i class="${n<=t.rating?'filled':''}"></i>`).join("")}${edit?icon("down"):""}</span>` : "—";
     const choices=`<div class="levels">${[1,2,3,4,5].map(n=>`<button data-action="rate"
       aria-label="Difficulty ${n}" data-rating="${n}">${n}</button>`).join("")}</div>`;
     return `<tr data-index="${index}">
       <td><div class="topic-name"><span>${index+1}</span>${cell("name",esc(t.name),edit,"","Edit topic name")}</div></td>
-      <td>${cell("hours_override",hours ? value(+hours.toFixed(2),"hr") : "Auto",rate,"estimate","Clear to restore automatic hours")}</td>
-      <td>${!t.rating && rate ? choices : cell("rating",rating,rate,"","Choose difficulty")}</td>
+      <td>${cell("hours_override",hours ? value(+hours.toFixed(2),"hr") : "Auto",edit,"estimate","Clear to restore automatic hours")}</td>
+      <td>${!t.rating && edit ? choices : cell("rating",rating,edit,"","Choose difficulty")}</td>
       <td>${cell("quiz_score",t.quiz_score!=null ? value(t.quiz_score,"/ 100") :
         edit ? `<span class="add-score">${icon("plus")}Add</span>` : "—",edit,"","Enter a score from 0 to 100")}</td>
       <td>${value(t.marks,t.marks===1?"mark":"marks")}</td></tr>`;
@@ -35,7 +34,7 @@ function courseCards(api) {
   function card(c) {
     const has=c.papers.length>0, unreadable=c.papers.some(f=>f.error);
     const hours=total(c.topics);
-    const editing=estimatesEditable && !locked && !c.blocked;
+    const editing=!locked && !c.blocked;
     return `<article class="card ${color(c)}" data-id="${c.id}">
       <div class="course-head">
         <svg class="range" aria-hidden="true" viewBox="0 0 740 88" preserveAspectRatio="none"><use href="#course-hills"/></svg>
@@ -111,19 +110,23 @@ function courseCards(api) {
       return;
     }
     const numeric=!rename && field!=="name";
+    const hours=field==="hours_override";
     const initial=rename?course.name:field==="hours_override"?estimate(t):t[field];
     const old=host.innerHTML;
     host.innerHTML=`<div class="editing"><input aria-label="${esc(el.title)}" value="${esc(initial??"")}"
-      ${numeric?'type="number" step="any" '+(field==="quiz_score"?'min="0" max="100"':'min=".01"'):""}>
+      ${numeric?'type="number" '+(hours?'min="0.5" step="0.5"':'min="0" max="100" step="any"'):""}>
       ${numeric?"":tool("confirm","check","Confirm","primary")}</div>`;
     const input=host.querySelector("input");
     let done=false;
     const cancel=()=>{done=true;host.innerHTML=old;};
     const commit=()=>{
       if (done) return;
+      if (hours && input.value !== "" && Number.isFinite(input.valueAsNumber)) {
+        input.value=String(Math.max(1,Math.ceil(input.valueAsNumber*2))/2);
+      }
       const raw=input.value.trim(),value=numeric?(raw===""?null:Number(raw)):raw;
       let error="";
-      if (!input.validity.valid) error=field==="quiz_score"?"Enter a score from 0 to 100.":"Enter at least 0.01 hours.";
+      if (!input.validity.valid) error=field==="quiz_score"?"Enter a score from 0 to 100.":"Enter a valid number of study hours.";
       if (!numeric && !raw) error="Enter a name.";
       else if (rename && courses.some(c=>c!==course&&c.name.toLowerCase()===raw.toLowerCase())) error="Choose a different course name.";
       else if (field==="name"&&course.topics.some((v,i)=>i!==index&&v.name.toLowerCase()===raw.toLowerCase())) error="A topic already has this name.";
@@ -133,7 +136,7 @@ function courseCards(api) {
       if (rename) send({action:"rename",course:course.id,value});
       else send({action:"topic",course:course.id,revision:course.revision,field,index,value});
     };
-    if (numeric) toast(field==="quiz_score"?"Enter a score from 0 to 100.":"Clear to restore automatic hours.");
+    if (numeric) toast(field==="quiz_score"?"Enter a score from 0 to 100.":"Hours round up to the next half-hour. Clear to restore automatic hours.");
     listen(input,"blur",commit);
     listen(input,"keydown",e=>{
       if(e.key==="Escape") cancel();
@@ -167,7 +170,7 @@ function courseCards(api) {
       case "rate": return topic(Number(el.dataset.index??el.closest("tr").dataset.index),"rating",Number(el.dataset.rating));
       case "weight":return pop(el,"Paper Weight","<p class='note'>Total marks for this topic across the selected past papers.</p>");
       case "locked":return pop(el,"Study hours and difficulty",`<p class="note">${locked?"This is a read-only example.":
-        current.blocked?"Check the course files before editing.":"Estimates are fixed while your schedule is active. You can still edit topic names and quiz marks."}</p>`);
+        "Check the course files before editing."}</p>`);
     }
   }};
 }

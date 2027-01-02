@@ -5,9 +5,8 @@ from pathlib import Path
 import streamlit as st
 from streamlit.components.v2 import component
 
-from preppilot.agents.reviewer import bottlenecks
-from preppilot.ui.planning import format_issue, resolve_changes, update_blockers
-from preppilot.ui.schedule_board import _change_details
+from preppilot.ui.planning import resolve_changes, update_blockers, update_failure_message
+from preppilot.ui.schedule_board import UPDATE_DIALOG_JS, _change_details, schedule_report
 from preppilot.ui.schedule_updates import schedule_changes
 
 UI = Path(__file__).parent
@@ -24,7 +23,7 @@ def input_component(name, *modules):
         f"preppilot_{name}",
         html=source(UI / "schedule/artwork.svg") + artwork + '<div id="input-page"></div>',
         css="\n".join(source((UI if part == name else ASSETS) / f"{part}.css") for part in files),
-        js="\n".join(source(ASSETS / f"{part}.js") for part in files),
+        js=UPDATE_DIALOG_JS + "\n" + "\n".join(source(ASSETS / f"{part}.js") for part in files),
     )
 
 
@@ -56,7 +55,7 @@ class InputBoard:
         self.missed = plans.pending_misses(active.id) if active and not self.locked else ()
         changes = schedule_changes(baseline, work, self.missed) if active and not self.locked else []
         self.data = {
-            "key": self.key, "locked": self.locked, "failure": "",
+            "key": self.key, "viewRevision": state.view_revision, "locked": self.locked, "failure": "",
             "changes": list(_change_details(changes, work)),
             "clear": bool(active and work.pending_courses == ()),
             "blockers": update_blockers(work) if active else [],
@@ -74,11 +73,8 @@ class InputBoard:
             self.event = event
         elif changes and decision in ("discard", "apply"):
             proposal, message = resolve_changes(plans, active, baseline, work, revision, missed, decision)
-            if proposal:
-                report = proposal.final.report
-                issues = report.issues if report and report.issues else bottlenecks(work)
-                message = " ".join(format_issue(work, issue) for issue in issues)
-            self.data["failure"] = message or "The schedule did not pass review. Please try again."
+            state.schedule_update_failure = (key, active.id, revision, missed), schedule_report(work, proposal, message)
+            self.data["failure"] = update_failure_message(work, proposal, message)
 
     def error(self, message):
         st.session_state.workspace_error = message
@@ -89,6 +85,8 @@ class InputBoard:
         def receive():
             event = st.session_state[key].get("event")
             if isinstance(event, dict):
+                # Acknowledge even unchanged saves so Streamlit redraws the busy component.
+                st.session_state.view_revision += 1
                 st.session_state[key + ":pending"] = (version, missed, event)
 
         st.html(ASSETS / "shell.css")

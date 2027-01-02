@@ -48,7 +48,7 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual(report.capacity, 30.5)
         blocked = review(Workspace.from_flow(sample_flow()), valid())
         self.assertFalse(blocked.passed)
-        self.assertIn("Paging", blocked.issues[0])
+        self.assertIn("2027-01-09 uses 5h of 4h", blocked.issues[0])
 
     def test_invalid_blocks(self):
         for block in [
@@ -64,7 +64,9 @@ class PlanningTests(unittest.TestCase):
 
     def test_missing_practice_and_overall_capacity(self):
         draft = Draft(sessions=valid().sessions[:-1])
-        self.assertIn("practice", review(self.work, draft).issues[0])
+        report = review(self.work, draft)
+        self.assertTrue(report.passed)
+        self.assertIn("practice", report.warnings[0])
         blocked = self.work.model_copy(update={"usual_hours": 0, "overrides": {}})
         report = review(blocked, valid())
         self.assertTrue(any("Total capacity" in issue for issue in report.issues))
@@ -76,7 +78,7 @@ class PlanningTests(unittest.TestCase):
             return (valid() if len(prompts) > 1 else Draft(sessions=[])).model_dump_json()
         proposal = generate_plan(self.work, fix, valid(), "Keep Saturday light")
         self.assertIn("Keep Saturday light", prompts[0])
-        self.assertIn("T1 needs", prompts[1])
+        self.assertIn("schedule is empty", prompts[1])
         self.assertTrue(proposal.final.report.passed)
         self.assertEqual(len(proposal.rounds), 2)
         failed = generate_plan(self.work, lambda _: '{"sessions":[]}')
@@ -109,6 +111,18 @@ class PlanningTests(unittest.TestCase):
             plans.decide(key, replacement, True)
             self.assertEqual(plans.history(key)[-1].status, "superseded")
 
+    def test_partial_schedule_summary(self):
+        from preppilot.ui.schedule_board import schedule_report
+        draft = Draft(sessions=[valid().sessions[0]])
+        from preppilot.workflow.planning import Proposal, Round
+        proposal = Proposal(rounds=[Round(draft=draft, report=review(self.work, draft), steps=[])], comment="")
+        summary = schedule_report(self.work, proposal)
+        self.assertFalse(summary["failed"])
+        self.assertEqual((summary["requested"], summary["allocated"]), (15.5, 4))
+        self.assertEqual((summary["included"], summary["full"], summary["topics"]), (1, 1, 5))
+        self.assertEqual((summary["practice"], summary["revisions"]), (0, 0))
+        self.assertIn("Paging (Operating Systems) was omitted", " ".join(summary["details"]))
+
     def test_browser_workflow(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "ui.sqlite"
@@ -132,13 +146,17 @@ class PlanningTests(unittest.TestCase):
                 self.assertFalse(app.exception)
                 self.assertIsNone(Plans(store).current(key))
                 self.assertEqual(len(requests), 3)
-                self.assertTrue(app.error)
-                app.button(key="schedule_retry").click().run()
+                import json
+                from tests.test_ui import trigger_board
+                failed = json.loads(app.get("bidi_component")[0].proto.json)["report"]
+                self.assertTrue(failed["failed"])
+                self.assertEqual(failed["attempts"], 3)
+                trigger_board(app, "decision", "retry")
                 self.assertFalse(app.exception)
                 self.assertEqual(len(requests), 4)
                 restored = open_app()
                 self.assertFalse(restored.exception)
-                self.assertEqual(restored.subheader.values, ["Agenda"])
+                self.assertIsNone(json.loads(restored.get("bidi_component")[0].proto.json)["report"])
                 self.assertEqual(Plans(store).history(key)[0].status, "approved")
                 restored.button(key="nav_Schedule History").click().run()
                 self.assertFalse(restored.exception)
@@ -153,6 +171,16 @@ class PlanningTests(unittest.TestCase):
             data = json.loads((root / "examples" / f"TC001-{label}.json").read_bytes())
             work = Workspace.model_validate(dict(data["workspace"], steps=[]))
             result = Proposal.model_validate(data["proposal"])
-            for attempt in result.rounds:
-                self.assertEqual(review(work, attempt.draft), attempt.report)
+            for index, attempt in enumerate(result.rounds):
+                # Archived reports used hard revision and coverage requirements.
+                current = review(work, attempt.draft)
+                self.assertEqual(current.scheduled, attempt.report.scheduled)
+                self.assertEqual(current.covered, attempt.report.covered)
+                if label == "extra-hour":
+                    self.assertEqual(current, attempt.report)
+                else:
+                    self.assertTrue(current.warnings)
+                    self.assertEqual(current.passed, index == 1)
+                    if index != 1:
+                        self.assertIn("Merge duplicate", current.issues[0])
             self.assertEqual(result.final.report.passed, label == "extra-hour")

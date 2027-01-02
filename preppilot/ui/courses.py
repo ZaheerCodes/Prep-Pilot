@@ -1,5 +1,6 @@
 """Course materials, automatic extraction and editable topic cards."""
 from copy import copy
+from math import ceil, isfinite
 
 import streamlit as st
 
@@ -182,7 +183,7 @@ def stage_courses(plans, key, work, active, revision, draft):
     st.rerun()
 
 
-def edit_topic(draft, course, saved, event, estimates_editable):
+def edit_topic(draft, course, saved, event):
     reading = draft.course_topics[course]
     topics = draft.rated_topics(course, saved.topics if saved else ())
     index = event["index"]
@@ -195,10 +196,12 @@ def edit_topic(draft, course, saved, event, estimates_editable):
         value = value.strip()
         if not value or any(i != index and t.name.casefold() == value.casefold() for i, t in enumerate(topics)):
             raise ValueError("Enter a distinct name for every topic.")
-    elif field != "quiz_score" and (not estimates_editable or field not in ("rating", "hours_override")):
-        raise ValueError("This estimate is locked.")
-    elif field == "hours_override" and value is not None and value < .01:
-        raise ValueError("Enter at least 0.01 hours or clear the field for an automatic estimate.")
+    elif field not in ("quiz_score", "rating", "hours_override"):
+        raise ValueError("This topic field is read-only.")
+    elif field == "hours_override" and value is not None:
+        if type(value) not in (float, int) or not isfinite(value * 2):
+            raise ValueError("Enter a valid number of study hours.")
+        value = max(1, ceil(value * 2)) / 2
     fields[field] = value
     updated = CourseTopic.model_validate(fields)
     if updated == topic:
@@ -218,7 +221,7 @@ def blocked(draft, course):
     return bool(reading and reading.issue) or any(item.error for item in draft.files.get(f"papers_{course}", ()))
 
 
-def course_action(board, draft, work, previous, estimates_editable, plans, key):
+def course_action(board, draft, work, previous, plans, key):
     event = board.event
     action = event.get("action")
     undo_key = board.key + ":undo"
@@ -264,7 +267,7 @@ def course_action(board, draft, work, previous, estimates_editable, plans, key):
         draft.remove_course(course)
     elif action == "topic" and not blocked(draft, course):
         saved = previous.get(draft.course_origins.get(course))
-        edit_topic(draft, course, saved, event, estimates_editable)
+        edit_topic(draft, course, saved, event)
     elif action in ("papers", "clearPapers"):
         slot = f"papers_{course}"
         if action == "papers":
@@ -284,9 +287,8 @@ def course_action(board, draft, work, previous, estimates_editable, plans, key):
 def courses_view(plans, key, work, active, revision, draft, *, recorded=False, baseline=None):
     board = InputBoard("courses", plans, key, work, active, revision, baseline, recorded)
     previous = {course.name: course for course in work.course_entries} if work else {}
-    estimates_editable = not active or work.pending_courses is not None
     try:
-        course_action(board, draft, work, previous, estimates_editable, plans, key)
+        course_action(board, draft, work, previous, plans, key)
         if work and draft.source_dirty and not board.locked:
             stage_courses(plans, key, work, active, revision, draft)
     except ValueError as error:
@@ -312,7 +314,7 @@ def courses_view(plans, key, work, active, revision, draft, *, recorded=False, b
             "savedPapers": bool(work and name in work.papers),
         })
     undo = st.session_state.get(board.key + ":undo")
-    board.render(_cards, courses=courses, estimatesEditable=estimates_editable,
+    board.render(_cards, courses=courses,
                  hoursPerPoint=HOURS_PER_RATING_POINT, extensions=list(FILE_TYPES),
                  undo=bool(undo and undo[0] == board.version and st.session_state.get("workspace_notice")),
                  attempt=file_details(draft.outline_attempts.get(None)),

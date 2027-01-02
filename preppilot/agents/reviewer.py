@@ -4,7 +4,7 @@ from datetime import date
 from math import isclose
 
 from preppilot.agents.scheduler import (
-    Draft, PRACTICE_HOURS, REVISION_HOURS, calendar, exams, topics, revision_window,
+    Draft, MIN_STUDY, PRACTICE_HOURS, REVISION_HOURS, STUDY_STEP, calendar, exams, topics,
 )
 from preppilot.models import Record
 from preppilot.storage import Workspace
@@ -12,6 +12,7 @@ from preppilot.storage import Workspace
 
 class Report(Record):
     issues: tuple[str, ...]
+    warnings: tuple[str, ...] = ()
     omitted: tuple[str, ...]
     required: float
     scheduled: float
@@ -24,30 +25,13 @@ class Report(Record):
 
 
 def bottlenecks(work: Workspace) -> list[str]:
-    """Necessary conditions only. Passing these checks does not prove feasibility."""
+    """Only report blockers that preclude any study at all."""
     limits = calendar(work)
-    cutoffs = {}
-    for course in work.verified.courses:
-        window = revision_window(work, course.exam_date)
-        cutoffs[course.name] = window[0] if len(window) == 2 else work.verified.as_of
-    problems = []
-    for cutoff in sorted(set(cutoffs.values())):
-        due = [row for row in work.ranking if cutoffs[row.course] <= cutoff]
-        need = sum(row.hours for row in due)
-        free = sum(hours for day, hours in limits.items() if day < cutoff)
-        if need <= free + 1e-8:
-            continue
-        deficit = need - free
-        candidates = []
-        for row in reversed(due):
-            candidates.append(f"{row.course} / {row.topic}")
-            deficit -= row.hours
-            if deficit <= 1e-8:
-                break
-        problems.append(f"Study before {cutoff} needs {need:g}h but only {free:g}h fit "
-                        f"with two later revision days. Lowest-priority topics to reconsider: "
-                        + ", ".join(candidates))
-    return problems
+    if not any(limits.values()):
+        return ["No study hours are available before the exams."]
+    if sum(int(h / STUDY_STEP) for h in limits.values()) * STUDY_STEP < MIN_STUDY:
+        return ["No topic can fit the minimum 30 minutes of study before the exams."]
+    return []
 
 
 def review(work: Workspace, draft: Draft) -> Report:
@@ -58,7 +42,10 @@ def review(work: Workspace, draft: Draft) -> Report:
     revisions = defaultdict(list)
     practice = defaultdict(list)
     used = defaultdict(float)
-    issues = bottlenecks(work)
+    issues = []
+    warnings = []
+    if not draft.sessions:
+        issues.extend(bottlenecks(work) or ["The schedule is empty."])
     seen = set()
     for block in draft.sessions:
         key, day = block.task, block.day
@@ -93,35 +80,33 @@ def review(work: Workspace, draft: Draft) -> Report:
         hours = sum(b.hours for b in study[key])
         if not study[key]:
             omitted.append(f"{row.course} / {row.topic}")
-        if not isclose(hours, row.hours):
-            issues.append(f"{key} needs {row.hours:g}h study, found {hours:g}h.")
+            warnings.append(f"{key} was omitted. Requested study time was {row.hours:g}h.")
+        elif not isclose(hours, row.hours, abs_tol=1e-8):
+            warnings.append(f"{key} has {hours:g}h of study scheduled against {row.hours:g}h requested.")
         else:
             covered += 1
         days = {b.day for b in revisions[key]}
         last = max((b.day for b in study[key]), default=date.min)
-        deadline = deadlines[row.course]
-        if (len(days) != 2 or len(revisions[key]) != 2 or
-                any(not isclose(b.hours, REVISION_HOURS) for b in revisions[key]) or
-                any(day <= last or day >= deadline for day in days)):
-            available = [str(d) for d, h in limits.items() if d < deadline and h >= REVISION_HOURS]
-            hint = (f"Finish study before {available[-2]}. Last possible revision dates "
-                    f"{available[-2]} and {available[-1]}." if len(available) >= 2
-                    else "Too few available revision days.")
-            issues.append(f"{key} needs two {REVISION_HOURS:g}h revisions on separate days "
-                          f"after study and before {deadline}. {hint}")
+        if len(days) != 2 or len(revisions[key]) != 2:
+            warnings.append(f"{key} has {len(revisions[key])} of 2 planned revision sessions.")
+        for block in revisions[key]:
+            if not isclose(block.hours, REVISION_HOURS):
+                warnings.append(f"{key} revision on {block.day} lasts {block.hours*60:g} minutes "
+                                f"instead of {REVISION_HOURS*60:g}.")
+        if days and not study[key]:
+            warnings.append(f"{key} has revision scheduled without an initial study session.")
+        elif any(day <= last for day in days):
+            warnings.append(f"{key} has revision on or before its last study day ({last}).")
 
-    for key, course in papers.items():
+    for key in papers:
         if len(practice[key]) != 1 or not isclose(practice[key][0].hours, PRACTICE_HOURS):
-            issues.append(f"Schedule one {PRACTICE_HOURS:g}h practice for {key} before {course.exam_date}.")
+            actual = sum(b.hours for b in practice[key])
+            warnings.append(f"{key} practice totals {actual:g}h. The goal is one {PRACTICE_HOURS:g}h session.")
 
     required = sum(row.hours + 2 * REVISION_HOURS for row in tasks.values()) + len(papers) * PRACTICE_HOURS
     capacity = sum(limits.values())
     scheduled = sum(used.values())
-    if max(required, scheduled) > capacity + 1e-8:
-        issues.append(f"Total capacity {capacity:g}h, required {required:g}h, scheduled {scheduled:g}h.")
-    if issues:
-        spare = [f"{d} ({h-used[d]:g}h)" for d, h in limits.items() if h > used[d] + 1e-8]
-        if spare:
-            issues.append("Spare capacity in this draft: " + ", ".join(spare))
-    return Report(issues=issues, omitted=omitted[::-1], required=required, scheduled=scheduled,
-                  capacity=capacity, covered=covered)
+    if scheduled > capacity + 1e-8:
+        issues.append(f"Total capacity {capacity:g}h, scheduled {scheduled:g}h.")
+    return Report(issues=issues, warnings=warnings, omitted=omitted[::-1], required=required,
+                  scheduled=scheduled, capacity=capacity, covered=covered)

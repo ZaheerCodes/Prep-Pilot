@@ -43,6 +43,62 @@ class SetupTests(unittest.TestCase):
                 Document(name=name, content=content)
 
 
+    def test_course_hours_round_up(self):
+        from preppilot.agents.reader import ExtractedTopic
+        from preppilot.ui.courses import edit_topic
+        from preppilot.ui.setup import CourseTopics, SetupDraft
+
+        for entered, expected in [(0, .5), (.1, .5), (.5, .5), (1, 1), (1.01, 1.5),
+                                  (2.2, 2.5), (2.5, 2.5), (2.51, 3), (None, None)]:
+            with self.subTest(entered=entered):
+                reading = CourseTopics(extracted=(ExtractedTopic(name="Topic", marks=None),))
+                draft = SetupDraft(course_topics={0: reading})
+                edit_topic(draft, 0, None, dict(index=0, revision=0, field="hours_override", value=entered))
+                self.assertEqual(draft.rated_topics(0)[0].hours_override, expected)
+
+    def test_active_topic_changes_are_staged(self):
+        import os
+        from preppilot.plans import Plans
+        from preppilot.storage import Store
+        from preppilot.workflow.planning import generate_plan
+        from tests.test_planning import feasible, valid
+        from tests.test_ui import trigger_board
+
+        store = Store(Path(os.environ["PREPPILOT_DB"]))
+        work = feasible()
+        key = store.save(work)
+        plans = Plans(store)
+        version = plans.save(key, generate_plan(work, lambda _: valid().model_dump_json()))
+        plans.decide(key, version, True)
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
+        app.button(key="nav_Courses").click().run()
+
+        def board():
+            self.assertFalse(app.exception)
+            return json.loads(app.get("bidi_component")[0].proto.json)
+
+        def edit(field, value):
+            course = next(c for c in board()["courses"] if c["name"] == "Operating Systems")
+            trigger_board(app, "event", dict(action="topic", course=course["id"], index=0,
+                                             revision=course["revision"], field=field, value=value))
+
+        edit("hours_override", 2.2)
+        self.assertEqual(len(board()["changes"]), 1)
+        edit("rating", 5)
+        self.assertEqual(len(board()["changes"]), 2)
+        edit("quiz_score", 72)
+        self.assertEqual(len(board()["changes"]), 3)
+        edit("marks", 99)
+        self.assertIn("read-only", board()["error"])
+        self.assertEqual(len(board()["changes"]), 3)
+        self.assertEqual(plans.active_work(key), work)
+        staged = plans.inputs(key, plans.current(key), work)[1]
+        topic = staged.verified.courses[0].topics[0]
+        self.assertEqual((topic.hours_override, topic.rating, topic.quiz_score), (2.5, 5, 72))
+        self.assertEqual(topic.marks, work.verified.courses[0].topics[0].marks)
+        trigger_board(app, "event", {"decision": "discard"})
+        self.assertFalse(board()["changes"])
+
     def test_course_cards_extract_and_edit_topics_before_datesheet(self):
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
         app.button(key="nav_Courses").click().run()

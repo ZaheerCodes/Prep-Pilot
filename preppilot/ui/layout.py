@@ -41,18 +41,7 @@ def nav_button(label, page, schedule_mode=None, *, key, primary=False, disabled=
 def sidebar():
     st.html(Path(__file__).with_name("sidebar.css"))
     with st.sidebar, st.container(key="sidebar_navigation"):
-        st.html("""
-            <div class="pp-brand">
-              <svg viewBox="0 0 100 90" aria-hidden="true">
-                <path fill="#139574" d="M0 33 100 0 37 51Z"/>
-                <path fill="#063f39" d="M37 51 100 0 39 84Z"/>
-                <path fill="#ffad64" d="M39 84 46 56 65 64Z"/>
-                <path fill="#0a5c51" d="M46 56 100 0 77 88Z"/>
-                <path fill="#34ae91" d="M46 56 100 0 74 81Z"/>
-              </svg>
-              <span>PrepPilot</span>
-            </div>
-        """)
+        st.html('<div class="pp-brand"><span>PrepPilot</span></div>')
         with st.container(key="sidebar_pages"):
             sidebar_buttons(WORKSPACE_PAGES)
         with st.container(key="sidebar_tools"):
@@ -73,15 +62,41 @@ def heading(page, title, subtitle):
     st.caption(subtitle)
 
 
+MARK_TODAY = "Mark today's sessions as Studied or Not studied first."
+
+
 def workspace_feedback():
     if notice := st.session_state.pop("workspace_notice", None):
-        st.success(notice)
+        if notice == MARK_TODAY:
+            st.html(f'<div class="pp-checkin-toast" role="status">{escape(notice)}</div>')
+        else:
+            st.success(notice)
     if error := st.session_state.pop("workspace_error", None):
         st.error(error)
 
 
 def badge(message, tone="grey"):
     st.html(f'<span class="pp-badge pp-{tone}">{escape(str(message))}</span>')
+
+
+def file_preview_text(text, messages=()):
+    with st.container(height=240, border=True, key="file_preview_text"):
+        for message in messages:
+            if message:
+                st.caption(message)
+        if text:
+            st.html(f'<pre class="pp-preview">{escape(text)}</pre>')
+        elif not any(messages):
+            st.caption("No readable text.")
+
+
+def file_preview_actions(key, approve, reject, *, readable):
+    with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
+        if st.button("Reject", key=f"{key}_reject"):
+            reject()
+        if st.button("Approve", key=f"{key}_approve", type="primary", disabled=not readable,
+                     help="Send the previewed text to Gemini for extraction."):
+            approve()
 
 
 def panel_empty(illustration, title, description):

@@ -34,7 +34,7 @@ GEMINI_MODEL=gemini-3.1-flash-lite
 2. Select an exam file in **Datesheet**. PrepPilot extracts exam entries automatically and links unique exact name matches. Confirm shorter names against their course or enter dates manually. Review the dates and times in the table.
 3. In **Courses**, rate each topic from 1 (strongest) to 5 (weakest). Quiz scores and per-topic study estimates are optional. Set your usual availability and any date overrides in **Study Hours**.
 4. PrepPilot creates the first schedule after setup is complete and activates it after review. If scheduling fails, the review appears in a dialog. Calculated priorities are available in **Topics Priority** under **Tools**.
-5. Switch between **Today** and **All days** in the Agenda. Select a due session to mark it. After saving an edit or marking a missed session, open **Update Schedule** to review the changes. Apply them or discard them in the dialog. Your check-ins stay recorded.
+5. Switch between **Today** and **All days** in the Agenda. Select a due session to mark it. After saving an edit or marking a missed session, open **Update Schedule** to review the changes. If the update fails, your current schedule stays active. Choose **Keep changes** to correct your inputs or **Try again** to retry immediately. To undo pending edits, reopen **Update Schedule** and choose **Discard changes**. Your check-ins stay recorded.
 
 ## How the agents cooperate
 
