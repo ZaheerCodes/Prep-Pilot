@@ -10,14 +10,14 @@ from preppilot.ui.courses import courses_view
 from preppilot.ui.dashboard import SCENARIOS, load_recording, practice_view
 from preppilot.ui.datesheet import datesheet_view
 from preppilot.ui.evaluation import evaluation
-from preppilot.ui.layout import badge, heading, navigate, sidebar, workspace_feedback
+from preppilot.ui.layout import BRAND_ICON, badge, heading, navigate, sidebar, workspace_feedback
 from preppilot.ui.planning import recorded_schedule, schedule_history, schedule_update_action, schedule_view, setup_ready
 from preppilot.ui.reader import topics_priority_view
 from preppilot.ui.setup import complete_setup, current_draft, extract_setup
 from preppilot.ui.study_hours import study_hours_view
 
 ROOT = Path(__file__).resolve().parent
-st.set_page_config(page_title="PrepPilot", page_icon=":material/flight_takeoff:",
+st.set_page_config(page_title="PrepPilot", page_icon=BRAND_ICON,
                    layout="wide", initial_sidebar_state="locked")
 st.html(ROOT / "preppilot/ui/styles.css")
 st.html(ROOT / "preppilot/ui/schedule.css")

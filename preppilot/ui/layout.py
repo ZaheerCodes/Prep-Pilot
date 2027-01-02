@@ -1,8 +1,12 @@
 """Shared desktop navigation, page headings and compact tables."""
+from base64 import b64encode
 from html import escape
 from pathlib import Path
 
 import streamlit as st
+
+BRAND_ICON = Path(__file__).with_name("brand.svg")
+BRAND_SRC = "data:image/svg+xml;base64," + b64encode(BRAND_ICON.read_bytes()).decode("ascii")
 
 WORKSPACE_PAGES = (
     ("Schedule", "schedule"),
@@ -41,7 +45,7 @@ def nav_button(label, page, schedule_mode=None, *, key, primary=False, disabled=
 def sidebar():
     st.html(Path(__file__).with_name("sidebar.css"))
     with st.sidebar, st.container(key="sidebar_navigation"):
-        st.html('<div class="pp-brand"><span>PrepPilot</span></div>')
+        st.html(f'<div class="pp-brand"><img src="{BRAND_SRC}" alt=""><span>PrepPilot</span></div>')
         with st.container(key="sidebar_pages"):
             sidebar_buttons(WORKSPACE_PAGES)
         with st.container(key="sidebar_tools"):
